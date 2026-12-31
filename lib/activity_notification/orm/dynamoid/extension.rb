@@ -208,5 +208,13 @@ module ActivityNotification
     def becomes(klass)
       self
     end
+
+    private
+
+    # Returns attribute names as String for serialization.
+    # Dynamoid has Symbol attribute names, which make :only and :except options of serializable_hash ignored.
+    def attribute_names_for_serialization
+      attributes.keys.map(&:to_s)
+    end
   end
 end

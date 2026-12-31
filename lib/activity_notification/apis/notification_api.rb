@@ -199,6 +199,40 @@ module ActivityNotification
     end
 
     class_methods do
+      # Returns options to embed associated records in notification JSON of the REST API and the Action Cable API channel.
+      # Embedded records are restricted to their id and printable_* method values when config.restrict_api_response_fields is enabled.
+      #
+      # @return [Hash] Options for include option of as_json
+      def api_json_include_options
+        if ActivityNotification.config.restrict_api_response_fields
+          {
+            target: { only: [:id], methods: [:printable_type, :printable_target_name] },
+            notifiable: { only: [:id], methods: [:printable_type] },
+            group: { only: [:id], methods: [:printable_type, :printable_group_name] },
+            notifier: { only: [:id], methods: [:printable_type, :printable_notifier_name] },
+            group_members: { only: [:id] }
+          }
+        else
+          {
+            target: { methods: [:printable_type, :printable_target_name] },
+            notifiable: { methods: [:printable_type] },
+            group: { methods: [:printable_type, :printable_group_name] },
+            notifier: { methods: [:printable_type, :printable_notifier_name] },
+            group_members: {}
+          }
+        end
+      end
+
+      # Returns attributes to remove from notification JSON of the REST API and the Action Cable API channel.
+      # Stored copies of associated records (config.store_with_associated_records with Mongoid or Dynamoid) are removed
+      # when config.restrict_api_response_fields is enabled, since they hold all attributes of the associated records.
+      #
+      # @return [Array<Symbol>] Attributes for except option of as_json
+      def api_json_except_options
+        ActivityNotification.config.restrict_api_response_fields ?
+          [:stored_target, :stored_notifiable, :stored_group, :stored_notifier, :stored_group_members] : []
+      end
+
       # Generates notifications to configured targets with notifiable model.
       #
       # @example Use with target_type as Symbol

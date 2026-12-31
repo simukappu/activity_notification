@@ -22,6 +22,38 @@ describe ActivityNotification::OptionalTarget::ActionCableApiChannel do
     end
   end
 
+  describe "#format_message" do
+    let(:notification) { create(:notification, notifier: create(:user)) }
+
+    it "embeds all columns of associated records by default" do
+      notification_json = test_instance.format_message(notification)[:notification].with_indifferent_access
+      expect(notification_json[:target]).to include("email")
+      expect(notification_json[:notifier]).to include("email")
+    end
+
+    context "with config.restrict_api_response_fields enabled" do
+      around do |example|
+        original = ActivityNotification.config.restrict_api_response_fields
+        ActivityNotification.config.restrict_api_response_fields = true
+        example.run
+        ActivityNotification.config.restrict_api_response_fields = original
+      end
+
+      it "excludes raw association columns from the embedded records and keeps printable methods" do
+        notification_json = test_instance.format_message(notification)[:notification].with_indifferent_access
+        expect(notification_json[:target]).to include("printable_target_name")
+        expect(notification_json[:target]).not_to include("email")
+        expect(notification_json[:notifier]).to include("printable_notifier_name")
+        expect(notification_json[:notifier]).not_to include("email")
+      end
+
+      it "excludes stored copies of associated records" do
+        notification_json = test_instance.format_message(notification)[:notification].with_indifferent_access
+        expect(notification_json.keys).not_to include("stored_target", "stored_notifiable", "stored_group", "stored_notifier", "stored_group_members")
+      end
+    end
+  end
+
   describe "as protected instance methods" do
     describe "#render_notification_message" do
       context "as default" do

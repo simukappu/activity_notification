@@ -241,10 +241,10 @@ module ActivityNotification
     attr_accessor :rescue_optional_target_errors
 
     # @overload restrict_api_response_fields
-    #   Returns whether the REST API restricts embedded associated records to their id and printable_* method values
+    #   Returns whether the REST API and the Action Cable API channel restrict embedded associated records to their id and printable_* method values
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
     # @overload restrict_api_response_fields=(value)
-    #   Sets whether the REST API restricts embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. This is an opt-in hardening option to avoid exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). It is disabled by default to preserve the existing response shape.
+    #   Sets whether the REST API and the Action Cable API channel restrict embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. Stored copies of associated records with config.store_with_associated_records are removed from the JSON too. This is an opt-in hardening option to avoid exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). It is disabled by default to preserve the existing response shape.
     #   @param [Boolean] restrict_api_response_fields The new restrict_api_response_fields
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
     attr_accessor :restrict_api_response_fields

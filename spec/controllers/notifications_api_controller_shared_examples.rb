@@ -451,6 +451,10 @@ shared_examples_for :notifications_api_controller do
         expect(target_json).not_to include("provider")
         expect(target_json).not_to include("uid")
       end
+
+      it "excludes stored copies of associated records" do
+        expect(response_json.keys).not_to include("stored_target", "stored_notifiable", "stored_group", "stored_notifier", "stored_group_members")
+      end
     end
 
     context "with wrong id and (typed_target)_id parameters" do

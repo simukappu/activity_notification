@@ -717,7 +717,7 @@ The REST API endpoints do not authenticate requests on their own. Authenticating
 
 By default, notification and subscription responses embed the associated records (target, notifiable, notifier, group, group members and subscription target) with all of their database columns. When those associated records are your user model, the response can include columns you may not want to expose to the frontend, such as authentication identifiers. Two options are available to reduce this exposure.
 
-The simplest option is to enable *config.restrict_api_response_fields*, which restricts every embedded associated record to its *id* and *printable_\** method values instead of all columns. It is disabled by default to preserve the existing response shape:
+The simplest option is to enable *config.restrict_api_response_fields*, which restricts every embedded associated record to its *id* and *printable_\** method values instead of all columns. It also applies to the notifications that the Action Cable API channel broadcasts, and removes the stored copies of associated records (*stored_target*, *stored_notifier* and so on) with *config.store_with_associated_records*. It is disabled by default to preserve the existing response shape:
 
 ```ruby
 ActivityNotification.configure do |config|

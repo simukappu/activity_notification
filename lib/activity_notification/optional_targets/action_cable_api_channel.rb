@@ -46,13 +46,8 @@ module ActivityNotification
         # @api protected
         def notification_json_options
           {
-            include: {
-              target: { methods: [:printable_type, :printable_target_name] },
-              notifiable: { methods: [:printable_type] },
-              group: { methods: [:printable_type, :printable_group_name] },
-              notifier: { methods: [:printable_type, :printable_notifier_name] },
-              group_members: {}
-            },
+            include: ActivityNotification::Notification.api_json_include_options,
+            except: ActivityNotification::Notification.api_json_except_options,
             methods: [:notifiable_path, :printable_notifiable_name, :group_member_notifier_count, :group_notification_count, :text]
           }
         end
