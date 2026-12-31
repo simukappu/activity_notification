@@ -683,6 +683,8 @@ end
 
 Then, you can access *users/1/subscriptions* and use *[ActivityNotification::SubscriptionsController](/app/controllers/activity_notification/subscriptions_controller.rb)* or *[ActivityNotification::SubscriptionsWithDeviseController](/app/controllers/activity_notification/subscriptions_with_devise_controller.rb)* to manage the subscriptions.
 
+*ActivityNotification::SubscriptionsController* does not check that the requester is the target in the URL, as *ActivityNotification::NotificationsController* does not. Anyone who can reach the routes can read and change the subscriptions of any target. Use the *:with_devise* option, or authorize requests in your *config.parent_controller*, so that only the target itself can manage its subscriptions.
+
 If you would like to customize subscription controllers or views, you can use generators like notifications:
 
 * Customize subscription controllers
@@ -738,7 +740,7 @@ The REST API endpoints do not authenticate requests on their own. Authenticating
 
 By default, notification and subscription responses embed the associated records (target, notifiable, notifier, group, group members and subscription target) with all of their database columns. When those associated records are your user model, the response can include columns you may not want to expose to the frontend, such as authentication identifiers. Two options are available to reduce this exposure.
 
-The simplest option is to enable *config.restrict_api_response_fields*, which restricts every embedded associated record to its *id* and *printable_\** method values instead of all columns. It also applies to the notifications that the Action Cable API channel broadcasts, and removes the stored copies of associated records (*stored_target*, *stored_notifier* and so on) with *config.store_with_associated_records*. It is disabled by default to preserve the existing response shape:
+The simplest option is to enable *config.restrict_api_response_fields*, which restricts every embedded associated record to its *id* and *printable_\** method values instead of all columns. It also applies to the notifications that the Action Cable API channel broadcasts, and removes the stored copies of associated records (*stored_target*, *stored_notifier* and so on) with *config.store_with_associated_records*. It is disabled by default to preserve the existing response shape, and the initializer created by *activity_notification:install* generator enables it since version 2.7.5:
 
 ```ruby
 ActivityNotification.configure do |config|
@@ -1027,6 +1029,8 @@ Then, *activity_notification* will broadcast configured notifications to target 
 
 *activity_notification* provides *[ActivityNotification::NotificationChannel](/app/channels/activity_notification/notification_channel.rb)* and *[ActivityNotification::NotificationApiChannel](/app/channels/activity_notification/notification_api_channel.rb)* to subscribe broadcasted notifications with Action Cable.
 
+These channels do not authenticate subscribers. Any client that can open an Action Cable connection can subscribe to the notifications of any target by sending its *target_type* and *target_id*, and receives the broadcasted notifications of the target. Use them only for targets whose notifications may be public, or authenticate subscribers with [Devise integration](#subscribing-notifications-with-devise-authentication) by *config.action_cable_with_devise* or *action_cable_with_devise* option of *acts_as_target*. Rejecting unauthenticated connections in your *ApplicationCable::Connection* is not enough, since an authenticated user can still subscribe to the notifications of other targets.
+
 You can simply create subscriptions for the specified target in your view like this:
 
 ```js
@@ -1247,7 +1251,9 @@ export default {
 }
 ```
 
-*ActivityNotification::NotificationWithDeviseChannel* will confirm subscription requests from authenticated token by Devise Token Auth. If the token is invalid, the subscription request will be rejected. If the token of unauthorized user is passed, the subscription request will be also rejected.
+*ActivityNotification::NotificationApiWithDeviseChannel* will confirm subscription requests from authenticated token by Devise Token Auth. If the token is invalid, the subscription request will be rejected. If the token of unauthorized user is passed, the subscription request will be also rejected.
+
+The token is checked only when the client subscribes. A subscription keeps receiving notifications after the token expires or the user signs out, until the connection is closed. Close the Action Cable connection on sign-out in your client, and disconnect the connections of a user when you revoke the tokens of the user, for example by identifying connections in your *ApplicationCable::Connection* and calling *ActionCable.server.remote_connections.where(...).disconnect*.
 
 This script is also implemented in [notifications index in sample single page application](/spec/rails_app/app/javascript/components/notifications/Index.vue).
 

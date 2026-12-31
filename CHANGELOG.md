@@ -1,9 +1,15 @@
 ## 2.7.5 / Unreleased
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)
 
+Enhancements:
+
+* Enable `config.restrict_api_response_fields` in the initializer created by `activity_notification:install` generator. The default value stays false for existing applications
+* Document that `NotificationChannel`, `NotificationApiChannel`, `NotificationsController` and `SubscriptionsController` do not authenticate requests without Devise integration, and that Devise Token Auth channels check tokens only when clients subscribe
+
 Security Fixes:
 
 * Fix `destroy_all` of notifications with Dynamoid ORM deleting the notifications of every target in the table when a filter option resolves to no records, such as a blank `filtered_by_group_id`. `Dynamoid::Criteria::None` no longer reads or deletes any items ([GHSA-4mhw-w428-m34g](https://github.com/simukappu/activity_notification/security/advisories/GHSA-4mhw-w428-m34g))
+* Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
 * Make `subscribed` of notification channels private as `ActionCable::Channel::Base` does. Clients could call it as a channel action, and each call added another stream handler that stayed after unsubscribing
 * Reject subscriptions to `NotificationApiWithDeviseChannel` in the same way for an unknown `uid`, an invalid token and non-String credentials. An unknown `uid` raised an error with no reply, so the response revealed whether the `uid` was registered, and query operators in `uid` could probe registered values with Mongoid
 * Reject subscriptions to `NotificationWithDeviseChannel` when finding the current signed-in target fails, instead of raising an error with no reply
@@ -17,7 +23,6 @@ Security Fixes:
 * Authenticate the target in the controllers with `:with_devise` option right after setting the target, before loading notifications and subscriptions with request parameters. Different error responses revealed which notifications and subscriptions belonged to other targets
 * Check the authenticatable salt and `active_for_authentication?` of the signed-in resource in `NotificationWithDeviseChannel` as Devise does. A session cookie invalidated by a password change, or a locked or unconfirmed resource, could still subscribe to the notifications
 * Create instance-level subscriptions from the subscription controllers only for an existing record of a notifiable model, and add `Notifiable#instance_subscription_allowed?(target, key)` to restrict which targets can subscribe to a notifiable instance. It returns true by default, so override it when notifications of a notifiable must reach only the targets that can access it
-* Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
 
 ## 2.7.4 / 2026-11-14
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.3...v2.7.4)

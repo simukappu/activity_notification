@@ -109,6 +109,8 @@ ActivityNotification.configure do |config|
   # Configure if activity_notification publishes WebSocket notifications using ActionCable only to authenticated target with Devise.
   # Note that you can configure them for each model by acts_as roles.
   # Set true when you want to use Device integration with WebSocket subscription using ActionCable as default.
+  # Without Devise integration, NotificationChannel and NotificationApiChannel do not authenticate subscribers,
+  # and any client that can open an ActionCable connection can subscribe to the notifications of any target.
   config.action_cable_with_devise = false
 
   # Configure notification channel prefix for ActionCable.
@@ -127,8 +129,9 @@ ActivityNotification.configure do |config|
   # instead of all database columns, to avoid exposing columns the frontend does not need.
   # Stored copies of associated records with store_with_associated_records are removed too.
   # Note that authentication and authorization of the REST API is still the responsibility of
-  # your application (see the :with_devise routing option). Default value is false.
-  # config.restrict_api_response_fields = false
+  # your application (see the :with_devise routing option). Default value is false,
+  # and this generated initializer enables it.
+  config.restrict_api_response_fields = true
 
   # Configure maximum number of records that notification and subscription index actions of the controllers return.
   # The limit request parameter is capped by this value, and this value is used when the limit parameter is not specified.
