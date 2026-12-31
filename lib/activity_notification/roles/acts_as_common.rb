@@ -10,7 +10,7 @@ module ActivityNotification
         # @api protected
         def set_acts_as_parameters(option_list, options, field_prefix = "")
           option_list.map { |key|
-            options[key] ?
+            !options[key].nil? ?
               [key, self.send("_#{field_prefix}#{key}=".to_sym, options.delete(key))] : [nil, nil]
           }.to_h.delete_if { |k, _| k.nil? }
         end
@@ -19,7 +19,7 @@ module ActivityNotification
         # @api protected
         def set_acts_as_parameters_for_target(target_type, option_list, options, field_prefix = "")
           option_list.map { |key|
-            options[key] ?
+            !options[key].nil? ?
               [key, self.send("_#{field_prefix}#{key}".to_sym).store(target_type.to_sym, options.delete(key))] : [nil, nil]
           }.to_h.delete_if { |k, _| k.nil? }
         end

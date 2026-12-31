@@ -32,6 +32,14 @@ describe ActivityNotification::ActsAsNotifiable do
         end
       end
 
+      context "with false options" do
+        it "stores false for the target type" do
+          expect(dummy_model_class.acts_as_notifiable :users, email_allowed: false)
+            .to eq({ email_allowed: false })
+          expect(dummy_model_class._notification_email_allowed[:users]).to eq(false)
+        end
+      end
+
       context "with :tracked option" do
         before do
           user_target.notifications.delete_all

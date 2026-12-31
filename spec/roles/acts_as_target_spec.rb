@@ -18,6 +18,29 @@ describe ActivityNotification::ActsAsTarget do
           expect(dummy_model_class.acts_as_target).to eq({})
         end
       end
+
+      context "with false options" do
+        before do
+          @email_enabled = ActivityNotification.config.email_enabled
+          @action_cable_enabled = ActivityNotification.config.action_cable_enabled
+          ActivityNotification.config.email_enabled = true
+          ActivityNotification.config.action_cable_enabled = true
+        end
+
+        after do
+          ActivityNotification.config.email_enabled = @email_enabled
+          ActivityNotification.config.action_cable_enabled = @action_cable_enabled
+          dummy_model_class.set_target_class_defaults
+        end
+
+        it "stores false instead of the global defaults" do
+          expect(dummy_model_class.acts_as_target(email_allowed: false, batch_email_allowed: false, action_cable_allowed: false))
+            .to eq({ email_allowed: false, batch_notification_email_allowed: false, action_cable_allowed: false })
+          expect(dummy_model_class._notification_email_allowed).to eq(false)
+          expect(dummy_model_class._batch_notification_email_allowed).to eq(false)
+          expect(dummy_model_class._notification_action_cable_allowed).to eq(false)
+        end
+      end
     end
 
     describe ".acts_as_notification_target" do
