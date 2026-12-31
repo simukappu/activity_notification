@@ -22,6 +22,30 @@ describe ActivityNotification::SubscriptionsWithDeviseController, type: :control
   context "signed in with devise as unauthenticated user" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 
+    describe "GET #show" do
+      before do
+        sign_in unauthenticated_user
+      end
+
+      it "returns the same 403 response for a subscription of the target and a missing subscription" do
+        subscription = create(:subscription, target: test_target)
+        get_with_compatibility :show, target_params.merge({ id: subscription, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        existing_body = JSON.parse(response.body)
+        get_with_compatibility :show, target_params.merge({ id: 0, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        expect(JSON.parse(response.body)).to eq(existing_body)
+      end
+
+      it "returns the same 403 response for a subscription of another target" do
+        subscription = create(:subscription, target: create(:admin))
+        get_with_compatibility :show, target_params.merge({ id: subscription, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        expect(JSON.parse(response.body)["gem"]).to eq("activity_notification")
+        expect(JSON.parse(response.body)["error"]["message"]).to eq("Unauthorized target")
+      end
+    end
+
     describe "GET #index" do
       before do
         sign_in unauthenticated_user

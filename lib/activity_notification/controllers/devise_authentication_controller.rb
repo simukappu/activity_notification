@@ -5,8 +5,11 @@ module ActivityNotification
     include CommonController
 
     included do
+      # Authenticate the target right after setting it, before loading other records with request parameters,
+      # so that responses do not reveal records of other targets
+      prepend_before_action :authenticate_target!
+      prepend_before_action :set_target
       prepend_before_action :authenticate_devise_resource!
-      before_action :authenticate_target!
     end
 
     protected

@@ -22,6 +22,30 @@ describe ActivityNotification::NotificationsWithDeviseController, type: :control
   context "signed in with devise as unauthenticated user" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 
+    describe "GET #show" do
+      before do
+        sign_in unauthenticated_user
+      end
+
+      it "returns the same 403 response for a notification of the target and a missing notification" do
+        notification = create(:notification, target: test_target)
+        get_with_compatibility :show, target_params.merge({ id: notification, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        existing_body = JSON.parse(response.body)
+        get_with_compatibility :show, target_params.merge({ id: 0, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        expect(JSON.parse(response.body)).to eq(existing_body)
+      end
+
+      it "returns the same 403 response for a notification of another target" do
+        notification = create(:notification, target: create(:admin))
+        get_with_compatibility :show, target_params.merge({ id: notification, typed_target_param => test_target }), valid_session
+        expect(response.status).to eq(403)
+        expect(JSON.parse(response.body)["gem"]).to eq("activity_notification")
+        expect(JSON.parse(response.body)["error"]["message"]).to eq("Unauthorized target")
+      end
+    end
+
     describe "GET #index" do
       before do
         sign_in unauthenticated_user
