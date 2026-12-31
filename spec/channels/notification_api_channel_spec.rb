@@ -7,6 +7,13 @@ describe ActivityNotification::NotificationApiChannel, type: :channel do
   let(:typed_target_param) { "user_id" }
   let(:extra_params)       { {} }
 
+  it "rejects subscription for target_type that is not a target without querying the model" do
+    article = create(:article)
+    expect(Article).not_to receive(:find_by!)
+    subscribe(target_type: "Article", target_id: article.id)
+    expect(subscription).to be_rejected
+  end
+
   it "does not allow clients to call subscribed as an action" do
     expect(described_class.action_methods).not_to include("subscribed")
   end

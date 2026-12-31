@@ -14,7 +14,10 @@ class ActivityNotification::NotificationApiWithDeviseChannel < ActivityNotificat
         # Accept only String values to prevent query operators such as {"$regex": ...}
         return nil unless [params[:uid], params[:'access-token'], params[:client]].all? { |value| value.is_a?(String) }
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
-        current_target = devise_type.to_model_class.find_by(uid: params[:uid])
+        devise_class = devise_type.to_model_class
+        # Do not query classes that are not Devise Token Auth models
+        return nil unless devise_class.respond_to?(:devise_modules) && devise_class.method_defined?(:valid_token?)
+        current_target = devise_class.find_by(uid: params[:uid])
         return nil unless current_target&.valid_token?(params[:'access-token'], params[:client])
         current_target
       end

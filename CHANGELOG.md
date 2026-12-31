@@ -4,6 +4,8 @@
 Security Fixes:
 
 * Raise `ActivityNotification::ConfigError` when a route with `:with_devise` option reaches a controller without Devise authentication, such as a custom controller given by `:controller` option. Such routes served any target without authentication. Route to controllers inheriting from `*_with_devise` controllers
+* Reject Action Cable channel subscriptions for `target_type` that is not a target model, and for `devise_type` that is not a Devise model, before querying the model
+* Honor the inactivity timeout of Devise `:timeoutable` module in `NotificationWithDeviseChannel`
 
 ## 2.7.5 / 2026-12-31
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)

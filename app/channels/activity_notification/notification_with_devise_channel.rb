@@ -12,11 +12,30 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
       # @return [Object] Current signed-in target
       def find_current_target(devise_type = nil)
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
-        key, salt = session["warden.user.#{devise_type.to_resource_name}.key"]
+        devise_class = devise_type.to_model_class
+        # Do not call the lookup on classes that are not Devise models
+        return nil unless devise_class.respond_to?(:serialize_from_session) && devise_class.respond_to?(:devise_modules)
+        scope = devise_type.to_resource_name
+        key, salt = session["warden.user.#{scope}.key"]
         # Check the authenticatable salt and the activity of the resource as Devise does for each request,
         # so that sessions invalidated by password changes or inactive resources are rejected
-        current_resource = devise_type.to_model_class.serialize_from_session(key, salt)
-        current_resource&.active_for_authentication? ? current_resource : nil
+        current_resource = devise_class.serialize_from_session(key, salt)
+        return nil unless current_resource&.active_for_authentication?
+        # Check the inactivity timeout of Devise :timeoutable module with the last request time in the session
+        return nil if current_resource.respond_to?(:timedout?) && current_resource.timedout?(last_request_at(scope))
+        current_resource
+      end
+
+      # Returns the last request time stored in the session by Devise :timeoutable module.
+      # @api protected
+      # @param [String] scope Devise scope of the resource
+      # @return [Time, nil] Last request time
+      def last_request_at(scope)
+        last_request_at = (session["warden.user.#{scope}.session"] || {})["last_request_at"]
+        case last_request_at
+        when Integer then Time.at(last_request_at).utc
+        when String  then Time.parse(last_request_at)
+        end
       end
 
       # Get current session from cookies.

@@ -107,6 +107,48 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       expect(subscription).to be_rejected
     end
 
+    it "rejects subscription with devise_type that is not a Devise model" do
+      allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.article.key" => [[1], "salt"] })
+      subscribe(target_params.merge(devise_type: :articles))
+      expect(subscription).to be_rejected
+    end
+
+    context "with Devise timeoutable module" do
+      before do
+        # Same as Devise::Models::Timeoutable#timedout? with timeout_in = 30.minutes
+        allow_any_instance_of(User).to receive(:timedout?) { |_user, last_access| !!(last_access && last_access <= 30.minutes.ago) }
+      end
+
+      def subscribe_with_last_request_at(last_request_at)
+        allow_any_instance_of(described_class).to receive(:session).and_return({
+          "warden.user.user.key" => [[test_target.user.id], test_target.user.authenticatable_salt],
+          "warden.user.user.session" => { "last_request_at" => last_request_at }
+        })
+        subscribe(target_params)
+      end
+
+      it "successfully subscribes with a session within the timeout" do
+        subscribe_with_last_request_at(5.minutes.ago.to_i)
+        expect(subscription).to have_stream_from("#{ActivityNotification.config.notification_channel_prefix}_#{test_target.to_class_name}#{ActivityNotification.config.composite_key_delimiter}#{test_target.id}")
+      end
+
+      it "successfully subscribes with a session within the timeout stored as String" do
+        subscribe_with_last_request_at(5.minutes.ago.utc.to_s)
+        expect(subscription).not_to be_rejected
+      end
+
+      it "rejects subscription with a timed out session" do
+        subscribe_with_last_request_at(1.hour.ago.to_i)
+        expect(subscription).to be_rejected
+      end
+
+      it "successfully subscribes without the last request time as Devise does" do
+        allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => [[test_target.user.id], test_target.user.authenticatable_salt] })
+        subscribe(target_params)
+        expect(subscription).not_to be_rejected
+      end
+    end
+
     it "rejects subscription for a resource that is not active for authentication" do
       unconfirmed_user = create(:user)
       create(:admin, user: unconfirmed_user)

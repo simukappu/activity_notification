@@ -91,6 +91,12 @@ describe ActivityNotification::NotificationApiWithDeviseChannel, type: :channel 
       expect(subscription).to be_rejected
     end
 
+    it "rejects subscription with devise_type that is not a Devise model without querying it" do
+      expect(Article).not_to receive(:find_by)
+      subscribe(target_params.merge(@auth_headers).merge(devise_type: 'articles'))
+      expect(subscription).to be_rejected
+    end
+
     it "rejects subscription with access-token that is not a String" do
       subscribe(target_params.merge(@auth_headers).merge('access-token' => ['invalid']))
       expect(subscription).to be_rejected

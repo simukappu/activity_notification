@@ -24,6 +24,8 @@ if defined?(ActionCable)
       def set_target
         target_type = params[:target_type]
         target_class = target_type.to_s.to_model_class
+        # Do not query models that are not configured as targets
+        reject and return unless target_class.respond_to?(:available_as_target?) && target_class.available_as_target?
         @target = params[:target_id].present? ?
           target_class.find_by!(id: params[:target_id]) :
           target_class.find_by!(id: params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"])
