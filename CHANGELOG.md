@@ -1,4 +1,4 @@
-## 2.7.6 / Unreleased
+## 2.7.6 / 2027-01-01
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.5...v2.7.6)
 
 Security Fixes:
