@@ -237,10 +237,19 @@ module ActivityNotification
     #   Returns whether the REST API and the Action Cable API channel restrict embedded associated records to their id and printable_* method values
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
     # @overload restrict_api_response_fields=(value)
-    #   Sets whether the REST API and the Action Cable API channel restrict embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. Stored copies of associated records with config.store_with_associated_records are removed from the JSON too. This is an opt-in hardening option to avoid exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). It is disabled by default to preserve the existing response shape.
+    #   Sets whether the REST API and the Action Cable API channel restrict embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. Stored copies of associated records with config.store_with_associated_records are removed from the JSON too. This is an opt-in hardening option to avoid exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). It is disabled by default to preserve the existing response shape, and the default will change to true in activity_notification 2.8.0.
     #   @param [Boolean] restrict_api_response_fields The new restrict_api_response_fields
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
-    attr_accessor :restrict_api_response_fields
+    attr_writer :restrict_api_response_fields
+
+    # @overload api_group_members_limit
+    #   Returns maximum number of group members embedded in each notification of the REST API and the Action Cable API channel
+    #   @return [Integer, nil] Maximum number of embedded group members.
+    # @overload api_group_members_limit=(value)
+    #   Sets maximum number of group members embedded in each notification of the REST API and the Action Cable API channel. The latest group members are embedded up to this value. Set nil to embed all group members. Default value is nil, and the default will change in activity_notification 2.8.0.
+    #   @param [Integer, nil] api_group_members_limit The new api_group_members_limit
+    #   @return [Integer, nil] Maximum number of embedded group members.
+    attr_accessor :api_group_members_limit
 
     # @overload max_index_limit
     #   Returns maximum number of records that notification and subscription index actions of the controllers return
@@ -283,7 +292,8 @@ module ActivityNotification
       @notification_channel_prefix              = 'activity_notification_channel'
       @notification_api_channel_prefix          = 'activity_notification_api_channel'
       @rescue_optional_target_errors            = true
-      @restrict_api_response_fields             = false
+      @restrict_api_response_fields             = nil
+      @api_group_members_limit                  = nil
       @max_index_limit                          = 1000
     end
 
@@ -293,6 +303,16 @@ module ActivityNotification
     def orm=(orm)
       @orm = orm.to_sym
       warn_unsafe_composite_key_delimiter
+    end
+
+    # Returns whether the REST API and the Action Cable API channel restrict embedded associated records to their id and printable_* method values.
+    # Shows a deprecation warning when it is not configured, since the default will change from false to true in activity_notification 2.8.0.
+    # @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
+    def restrict_api_response_fields
+      if @restrict_api_response_fields.nil?
+        ActivityNotification.deprecator_warn_once(:restrict_api_response_fields, "config.restrict_api_response_fields is not configured. Its default value will change from false to true in activity_notification 2.8.0, which restricts associated records embedded in API responses to their id and printable_* method values. Set it true or false explicitly in your initializer.")
+      end
+      !!@restrict_api_response_fields
     end
 
     # Sets whether ActivityNotification is enabled.

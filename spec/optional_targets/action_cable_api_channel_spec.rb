@@ -31,6 +31,21 @@ describe ActivityNotification::OptionalTarget::ActionCableApiChannel do
       expect(notification_json[:notifier]).to include("email")
     end
 
+    context "with config.api_group_members_limit" do
+      around do |example|
+        original = ActivityNotification.config.api_group_members_limit
+        ActivityNotification.config.api_group_members_limit = 1
+        example.run
+        ActivityNotification.config.api_group_members_limit = original
+      end
+
+      it "embeds the latest group members up to the limit" do
+        2.times { |i| create(:notification, target: notification.target, group_owner: notification, created_at: notification.created_at + (i + 1).minutes) }
+        notification_json = test_instance.format_message(notification)[:notification].with_indifferent_access
+        expect(notification_json[:group_members].size).to eq(1)
+      end
+    end
+
     context "with config.restrict_api_response_fields enabled" do
       around do |example|
         original = ActivityNotification.config.restrict_api_response_fields

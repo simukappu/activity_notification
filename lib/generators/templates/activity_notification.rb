@@ -127,8 +127,13 @@ ActivityNotification.configure do |config|
   # Stored copies of associated records with store_with_associated_records are removed too.
   # Note that authentication and authorization of the REST API is still the responsibility of
   # your application (see the :with_devise routing option). Default value is false,
-  # and this generated initializer enables it.
+  # and this generated initializer enables it. The default will change to true in activity_notification 2.8.0.
   config.restrict_api_response_fields = true
+
+  # Configure maximum number of group members embedded in each notification of the REST API and the Action Cable API channel.
+  # The latest group members are embedded up to this value. Set nil to embed all group members.
+  # Default value is nil, and the default will change in activity_notification 2.8.0.
+  config.api_group_members_limit = 10
 
   # Configure maximum number of records that notification and subscription index actions of the controllers return.
   # The limit request parameter is capped by this value, and this value is used when the limit parameter is not specified.

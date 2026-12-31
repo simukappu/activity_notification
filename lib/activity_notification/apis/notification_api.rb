@@ -204,7 +204,7 @@ module ActivityNotification
       #
       # @return [Hash] Options for include option of as_json
       def api_json_include_options
-        if ActivityNotification.config.restrict_api_response_fields
+        include_options = if ActivityNotification.config.restrict_api_response_fields
           {
             target: { only: [:id], methods: [:printable_type, :printable_target_name] },
             notifiable: { only: [:id], methods: [:printable_type] },
@@ -221,6 +221,24 @@ module ActivityNotification
             group_members: {}
           }
         end
+        # Group members are embedded by api_json with config.api_group_members_limit
+        ActivityNotification.config.api_group_members_limit.nil? ? include_options : include_options.except(:group_members)
+      end
+
+      # Returns notification JSON of the REST API and the Action Cable API channel.
+      # Embeds the latest group members up to config.api_group_members_limit when it is configured.
+      #
+      # @param [Notification] notification Notification to render
+      # @param [Hash] options Options for as_json
+      # @return [Hash] JSON of the notification
+      def api_json(notification, options = {})
+        json = notification.as_json(options)
+        group_members_limit = ActivityNotification.config.api_group_members_limit
+        unless group_members_limit.nil?
+          group_members_options = ActivityNotification.config.restrict_api_response_fields ? { only: [:id] } : {}
+          json['group_members'] = notification.group_members.latest_order.limit(group_members_limit).to_a.as_json(group_members_options)
+        end
+        json
       end
 
       # Returns attributes to remove from notification JSON of the REST API and the Action Cable API channel.

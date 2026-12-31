@@ -756,6 +756,14 @@ ActivityNotification.configure do |config|
 end
 ```
 
+Each notification embeds all of its group members by default. Set *config.api_group_members_limit* to embed only the latest group members up to the limit in the REST API and the Action Cable API channel:
+
+```ruby
+ActivityNotification.configure do |config|
+  config.api_group_members_limit = 10
+end
+```
+
 If you need finer control over the response shape, override the serialization options in your own API controllers instead. *ActivityNotification::NotificationsApiController#notification_json_options* and *ActivityNotification::SubscriptionsApiController#subscription_json_include_option* are protected methods that you can override to return only the fields your frontend consumes.
 
 #### API reference as OpenAPI Specification

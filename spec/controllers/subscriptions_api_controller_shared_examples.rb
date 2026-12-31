@@ -258,6 +258,22 @@ shared_examples_for :subscriptions_api_controller do
         expect(test_target.subscriptions.reload.first.notifiable).to eq(article)
       end
 
+      it "shows a deprecation warning when instance_subscription_allowed? of the notifiable is not defined" do
+        ActivityNotification.instance_variable_set(:@warned_deprecations, {})
+        expect(ActivityNotification.deprecator).to receive(:warn).with(/Article#instance_subscription_allowed\? is not defined/)
+        post_with_notifiable("Article", create(:article).id.to_s)
+      end
+
+      it "shows no deprecation warning when instance_subscription_allowed? of the notifiable is defined" do
+        ActivityNotification.instance_variable_set(:@warned_deprecations, {})
+        Article.class_eval { def instance_subscription_allowed?(target, key = nil); true; end }
+        expect(ActivityNotification.deprecator).not_to receive(:warn).with(/instance_subscription_allowed/)
+        post_with_notifiable("Article", create(:article).id.to_s)
+        expect(response.status).to eq(201)
+      ensure
+        Article.send(:remove_method, :instance_subscription_allowed?)
+      end
+
       it "returns 422 for a notifiable that does not exist" do
         post_with_notifiable("Article", "0")
         expect(response.status).to eq(422)

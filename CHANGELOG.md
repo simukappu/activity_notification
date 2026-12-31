@@ -15,10 +15,14 @@ Deprecations:
 
 * Deprecate `config.enabled`, which has no effect. Setting it false shows a deprecation warning, and will raise `ActivityNotification::ConfigError` in 2.8.0
 * Show a deprecation warning for `config.composite_key_delimiter` that can occur in class names, such as `':'`, with Dynamoid ORM. Such a delimiter can resolve keys of namespaced models to other models. It will raise `ActivityNotification::ConfigError` in 2.8.0
+* Show a deprecation warning when `config.restrict_api_response_fields` is not configured. Its default will change from false to true in 2.8.0
+* Show a deprecation warning when the subscription controllers create an instance-level subscription to a notifiable model without `instance_subscription_allowed?`. Such subscriptions will be rejected in 2.8.0
 
 Enhancements:
 
 * Document that the Action Cable channels accept subscriptions while broadcasting is disabled, and that the controllers set the target before the callbacks of `config.parent_controller`
+* Add `config.api_group_members_limit` to limit the group members embedded in each notification of the REST API and the Action Cable API channel. The default is nil (no limit) and will change in 2.8.0. The generated initializer sets 10
+* Add [Upcoming Changes in v2.8.0](docs/Upgrade-to-2.8.md) to prepare for the breaking changes planned in 2.8.0
 
 ## 2.7.5 / 2026-12-31
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)

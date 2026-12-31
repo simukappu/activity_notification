@@ -150,11 +150,11 @@ module ActivityNotification
       def notifications_json(notifications)
         notifications.map do |notification|
           if notification.notifiable.present?
-            notification.as_json(notification_json_options)
+            ActivityNotification::Notification.api_json(notification, notification_json_options)
           else
             json_options = notification_json_options
             json_options[:methods] -= [:notifiable_path, :printable_notifiable_name]
-            notification.as_json(json_options).merge('notifiable_path' => nil, 'printable_notifiable_name' => nil)
+            ActivityNotification::Notification.api_json(notification, json_options).merge('notifiable_path' => nil, 'printable_notifiable_name' => nil)
           end
         end
       end
@@ -162,7 +162,7 @@ module ActivityNotification
       # Returns JSON of @notification
       # @api protected
       def notification_json
-        @notification.as_json(notification_json_options)
+        ActivityNotification::Notification.api_json(@notification, notification_json_options)
       end
 
       # Render associated notifiable record not found error with 500 status

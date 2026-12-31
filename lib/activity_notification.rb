@@ -30,6 +30,17 @@ module ActivityNotification
     @deprecator ||= ActiveSupport::Deprecation.new("2.8.0", "activity_notification")
   end
 
+  # Shows a deprecation warning once in the process for the key.
+  # @param [Symbol] key Key of the deprecation warning
+  # @param [String] message Message of the deprecation warning
+  # @return [void]
+  def self.deprecator_warn_once(key, message)
+    @warned_deprecations ||= {}
+    return if @warned_deprecations[key]
+    @warned_deprecations[key] = true
+    deprecator.warn(message)
+  end
+
   # Returns configuration object of ActivityNotification.
   def self.config
     @config ||= ActivityNotification::Config.new

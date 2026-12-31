@@ -427,6 +427,27 @@ shared_examples_for :notifications_api_controller do
       end
     end
 
+    context "with config.api_group_members_limit" do
+      around do |example|
+        original = ActivityNotification.config.api_group_members_limit
+        ActivityNotification.config.api_group_members_limit = 2
+        example.run
+        ActivityNotification.config.api_group_members_limit = original
+      end
+
+      before do
+        @notification = create(:notification, target: test_target)
+        @members = 3.times.map { |i| create(:notification, target: test_target, group_owner: @notification, created_at: @notification.created_at + (i + 1).minutes) }
+        get_with_compatibility :show, target_params.merge({ id: @notification, typed_target_param => test_target }), valid_session
+      end
+
+      it "embeds the latest group members up to the limit" do
+        expect(response.status).to eq(200)
+        expect(response_json["group_members"].map { |member| member["id"].to_s }).to eq(@members.last(2).reverse.map { |member| member.id.to_s })
+        expect(response_json["group_member_notifier_count"]).not_to be_nil
+      end
+    end
+
     context "with config.restrict_api_response_fields enabled" do
       around do |example|
         original = ActivityNotification.config.restrict_api_response_fields

@@ -207,6 +207,9 @@ module ActivityNotification
           notifiable_class.where(id: subscription_params[:notifiable_id].to_s).first : nil
         raise ActivityNotification::RecordInvalidError, "Notifiable is not found" if notifiable.nil?
         raise ActivityNotification::RecordInvalidError, "Subscription to this notifiable is not allowed" unless notifiable.instance_subscription_allowed?(@target, subscription_params[:key])
+        if notifiable.method(:instance_subscription_allowed?).owner == ActivityNotification::Notifiable
+          ActivityNotification.deprecator_warn_once(:"instance_subscription_allowed_#{notifiable.class.name}", "#{notifiable.class.name}#instance_subscription_allowed? is not defined, so any target can create an instance-level subscription to #{notifiable.class.name} records through the subscription controllers. Its default will change to reject them in activity_notification 2.8.0. Define #{notifiable.class.name}#instance_subscription_allowed? to allow the targets that can access the record.")
+        end
         subscription_params.merge(notifiable_type: notifiable.class.name, notifiable_id: notifiable.id.to_s)
       end
 

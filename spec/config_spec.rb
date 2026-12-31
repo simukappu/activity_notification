@@ -48,6 +48,28 @@ describe ActivityNotification::Config do
     end
   end
 
+  describe "config.restrict_api_response_fields" do
+    let(:config) { ActivityNotification::Config.new }
+
+    before do
+      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
+    end
+
+    it "returns false and shows a deprecation warning once when it is not configured" do
+      expect(ActivityNotification.deprecator).to receive(:warn).with(/config.restrict_api_response_fields is not configured/).once
+      expect(config.restrict_api_response_fields).to eq(false)
+      expect(config.restrict_api_response_fields).to eq(false)
+    end
+
+    it "shows no deprecation warning when it is configured" do
+      expect(ActivityNotification.deprecator).not_to receive(:warn)
+      config.restrict_api_response_fields = false
+      expect(config.restrict_api_response_fields).to eq(false)
+      config.restrict_api_response_fields = true
+      expect(config.restrict_api_response_fields).to eq(true)
+    end
+  end
+
   describe "config.composite_key_delimiter" do
     let(:config) { ActivityNotification::Config.new }
 

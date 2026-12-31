@@ -35,8 +35,8 @@ module ActivityNotification
       # @return [Hash] Formatted message to broadcast
       def format_message(notification, options = {})
         {
-          notification: notification.as_json(notification_json_options.merge(options)),
-          group_owner:  notification.group_owner? ? nil : notification.group_owner.as_json(notification_json_options.merge(options))
+          notification: ActivityNotification::Notification.api_json(notification, notification_json_options.merge(options)),
+          group_owner:  notification.group_owner? ? nil : ActivityNotification::Notification.api_json(notification.group_owner, notification_json_options.merge(options))
         }
       end
 
