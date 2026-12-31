@@ -37,7 +37,7 @@ module ActivityNotification
     #   @option params [String] :filtered_by_key (nil)                     Key of the subscription for filter
     #   @return [Response] JavaScript view for ajax request or redirects to back as default
     def create
-      @subscription = @target.create_subscription(subscription_params)
+      @subscription = @target.create_subscription(validate_notifiable_of_subscription(subscription_params))
       return_back_or_ajax
     end
 
@@ -192,6 +192,22 @@ module ActivityNotification
           end
         end
         params.require(:subscription).permit(:key, :subscribing, :subscribing_to_email, :notifiable_type, :notifiable_id, optional_targets: optional_target_keys)
+      end
+
+      # Validates the notifiable of an instance-level subscription in request parameters.
+      # The notifiable must be an existing record of a notifiable model, and its instance_subscription_allowed? method must return true for the target.
+      # @api protected
+      # @param [ActionController::Parameters] subscription_params Parameters to create subscription record
+      # @raise [ActivityNotification::RecordInvalidError] Invalid notifiable is specified
+      # @return [ActionController::Parameters] Validated parameters to create subscription record
+      def validate_notifiable_of_subscription(subscription_params)
+        return subscription_params if subscription_params[:notifiable_type].blank? && subscription_params[:notifiable_id].blank?
+        notifiable_class = subscription_params[:notifiable_type].to_s.safe_constantize
+        notifiable = notifiable_class.respond_to?(:available_as_notifiable?) && subscription_params[:notifiable_id].present? ?
+          notifiable_class.where(id: subscription_params[:notifiable_id].to_s).first : nil
+        raise ActivityNotification::RecordInvalidError, "Notifiable is not found" if notifiable.nil?
+        raise ActivityNotification::RecordInvalidError, "Subscription to this notifiable is not allowed" unless notifiable.instance_subscription_allowed?(@target, subscription_params[:key])
+        subscription_params.merge(notifiable_type: notifiable.class.name, notifiable_id: notifiable.id.to_s)
       end
 
       # Sets options to load subscription index from request parameters.

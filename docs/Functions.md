@@ -640,6 +640,27 @@ user.find_or_create_subscription('comment.reply').unsubscribe
 user.find_or_create_subscription('comment.reply').unsubscribe_to_email
 ```
 
+##### Instance-level subscriptions
+
+A subscription with *notifiable_type* and *notifiable_id* is an instance-level subscription. The target receives notifications of that notifiable instance in addition to the targets configured by *acts_as_notifiable*:
+
+```ruby
+# Receive 'comment.default' notifications of comments on this article
+user.create_subscription(key: 'comment.default', notifiable_type: 'Article', notifiable_id: article.id)
+```
+
+The subscription controllers also accept *notifiable_type* and *notifiable_id* in the request parameters. They create the subscription only for an existing record of a notifiable model, and only when its *instance_subscription_allowed?* method returns true. The method returns true by default, so override it in your notifiable model when its notifications must reach only the targets that can access the record:
+
+```ruby
+class Article < ActiveRecord::Base
+  acts_as_notifiable :users, targets: ->(article, key) { article.project.members }
+
+  def instance_subscription_allowed?(target, key = nil)
+    project.members.include?(target)
+  end
+end
+```
+
 #### Customizing subscriptions
 
 *activity_notification* provides basic controllers and views to manage the subscriptions.

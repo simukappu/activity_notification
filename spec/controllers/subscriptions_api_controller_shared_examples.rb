@@ -239,6 +239,52 @@ shared_examples_for :subscriptions_api_controller do
       end
     end
 
+    context "http POST request with notifiable" do
+      def post_with_notifiable(notifiable_type, notifiable_id)
+        post_with_compatibility :create, target_params.merge({
+            typed_target_param => test_target,
+            "subscription"     => { "key"             => "new_subscription_key",
+                                    "subscribing"     => "true",
+                                    "notifiable_type" => notifiable_type,
+                                    "notifiable_id"   => notifiable_id
+                                  }
+          }), valid_session
+      end
+
+      it "creates new instance-level subscription for an existing notifiable" do
+        article = create(:article)
+        post_with_notifiable("Article", article.id.to_s)
+        expect(response.status).to eq(201)
+        expect(test_target.subscriptions.reload.first.notifiable).to eq(article)
+      end
+
+      it "returns 422 for a notifiable that does not exist" do
+        post_with_notifiable("Article", "0")
+        expect(response.status).to eq(422)
+        expect(test_target.subscriptions.reload.size).to eq(0)
+      end
+
+      it "returns 422 for a class that is not notifiable" do
+        post_with_notifiable("Object", "1")
+        expect(response.status).to eq(422)
+        expect(test_target.subscriptions.reload.size).to eq(0)
+      end
+
+      it "returns 422 for notifiable_type without notifiable_id" do
+        post_with_notifiable("Article", "")
+        expect(response.status).to eq(422)
+        expect(test_target.subscriptions.reload.size).to eq(0)
+      end
+
+      it "returns 422 when instance_subscription_allowed? of the notifiable returns false" do
+        article = create(:article)
+        allow_any_instance_of(Article).to receive(:instance_subscription_allowed?).and_return(false)
+        post_with_notifiable("Article", article.id.to_s)
+        expect(response.status).to eq(422)
+        expect(test_target.subscriptions.reload.size).to eq(0)
+      end
+    end
+
     context "http POST request with optional targets" do
       before do
         post_with_compatibility :create, target_params.merge({

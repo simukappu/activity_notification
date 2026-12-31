@@ -410,6 +410,12 @@ shared_examples_for :notifiable do
       end
     end
 
+    describe "#instance_subscription_allowed?" do
+      it "returns true as default" do
+        expect(test_instance.instance_subscription_allowed?(test_target, 'dummy_key')).to be_truthy
+      end
+    end
+
     describe "#notifiable_action_cable_allowed?" do
       context "without any configuration" do
         it "returns ActivityNotification.config.action_cable_enabled" do
