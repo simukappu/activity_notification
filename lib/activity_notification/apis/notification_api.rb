@@ -531,7 +531,15 @@ module ActivityNotification
       # @param [Array<Notification>, ActiveRecord_AssociationRelation<Notification>, Mongoid::Criteria<Notification>] notifications Array or database query of the notifications to test member exists
       # @return [Boolean] If group member of the notifications exists
       def group_member_exists?(notifications)
-        notifications.present? and group_members_of_owner_ids_only(notifications.map(&:id)).exists?
+        # :nocov:
+        case ActivityNotification.config.orm
+        when :dynamoid
+          # Query the group owner index for each notification, since a condition with IN operator on group_owner_id scans the whole table
+          notifications.to_a.any? { |notification| where(group_owner_id: notification.id).first.present? }
+        else
+          notifications.present? and group_members_of_owner_ids_only(notifications.map(&:id)).exists?
+        end
+        # :nocov:
       end
 
       # Sends batch notification email to the target.

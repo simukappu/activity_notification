@@ -91,6 +91,12 @@ if ActivityNotification.config.orm == :dynamoid
         end
       end
 
+      context "pages" do
+        it "returns no pages" do
+          expect(none.send(:pages).to_a).to eq([])
+        end
+      end
+
       context "delete_all" do
         it "deletes no records" do
           none.delete_all
@@ -133,6 +139,41 @@ if ActivityNotification.config.orm == :dynamoid
         expect(Dynamoid.adapter).to receive(:delete_table).with(table_name, sync: true).ordered.and_call_original
         expect(Dynamoid.adapter).to receive(:create_table).with(table_name, anything, hash_including(sync: true)).ordered.and_call_original
         ActivityNotification::Notification.delete_all
+      end
+    end
+  end
+
+  describe ActivityNotification::Notification do
+    describe ".group_member_exists?" do
+      before do
+        @owner = create(:notification)
+        @single = create(:notification)
+      end
+
+      it "returns false for empty notifications" do
+        expect(ActivityNotification::Notification.group_member_exists?([])).to be_falsey
+      end
+
+      it "returns false when the notifications have no group members" do
+        expect(ActivityNotification::Notification.group_member_exists?([@owner, @single])).to be_falsey
+      end
+
+      it "returns true when one of the notifications has group members" do
+        create(:notification, group_owner: @owner)
+        expect(ActivityNotification::Notification.group_member_exists?([@single, @owner])).to be_truthy
+      end
+
+      it "selects group members of the owner ids with group_members_of_owner_ids_only" do
+        member = create(:notification, group_owner: @owner)
+        expect(ActivityNotification::Notification.group_members_of_owner_ids_only([@owner.id]).to_a).to eq([member])
+        expect(ActivityNotification::Notification.group_members_of_owner_ids_only([@owner.id]).exists?).to be_truthy
+        expect(ActivityNotification::Notification.group_members_of_owner_ids_only([@single.id]).exists?).to be_falsey
+      end
+
+      it "queries the group owner index without scanning the table" do
+        expect(Dynamoid.adapter).not_to receive(:scan)
+        expect(Dynamoid.adapter).not_to receive(:scan_count)
+        ActivityNotification::Notification.group_member_exists?([@owner, @single])
       end
     end
   end
