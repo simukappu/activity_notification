@@ -11,6 +11,7 @@ Security Fixes:
 * Escape the plain text `view` of the Action Cable channel optional target rendered with `i18n: true` or `fallback: :text`. Clients insert the view as HTML, so interpolated notification parameters could run scripts
 * Escape `&`, `<` and `>` in notifier, notifiable and group names in the default Slack template, so that names written by users cannot add mentions or disguised links. Escape them in your custom Slack templates too
 * Keep explicit `false` options of `acts_as_target`, `acts_as_notifiable` and the other `acts_as_*` methods. They were ignored and the global defaults applied instead, so `acts_as_target action_cable_allowed: false` still published WebSocket notifications to the target when `config.action_cable_enabled` was true
+* Return `null` `notifiable_path` and `printable_notifiable_name` for a notification whose notifiable was deleted in the notification index, `open_all` and `destroy_all` API responses. One such notification made the whole response fail with 500, so other users could break the notification index API of a target by deleting notifiables
 * Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
 
 ## 2.7.4 / 2026-11-14

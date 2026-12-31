@@ -120,11 +120,13 @@ module ActivityNotification
               property :notifiable_path do
                 key :type, :string
                 key :format, :uri
+                key :nullable, true
                 key :example, "/articles/11"
               end
               property :printable_notifiable_name do
                 key :type, :string
                 key :format, :uri
+                key :nullable, true
                 key :example, "comment \"This is the first Stephen's comment to Ichiro's article.\""
               end
               property :group_member_notifier_count do

@@ -23,6 +23,28 @@ shared_examples_for :notifications_api_controller do
       end
     end
 
+    context "with a notification whose notifiable was deleted" do
+      before do
+        @notification = create(:notification, target: test_target)
+        @orphaned_notification = create(:notification, target: test_target)
+        @orphaned_notification.notifiable.delete
+        get_with_compatibility :index, target_params.merge({ typed_target_param => test_target }), valid_session
+      end
+
+      it "returns 200 as http status code" do
+        expect(response.status).to eq(200)
+      end
+
+      it "returns null notifiable_path and printable_notifiable_name for the orphaned notification" do
+        expect(response_json["count"]).to eq(2)
+        orphaned_json = response_json["notifications"].find { |json| json["id"].to_s == @orphaned_notification.id.to_s }
+        expect(orphaned_json["notifiable_path"]).to be_nil
+        expect(orphaned_json["printable_notifiable_name"]).to be_nil
+        notification_json = response_json["notifications"].find { |json| json["id"].to_s == @notification.id.to_s }
+        expect(notification_json["notifiable_path"]).to eq(@notification.notifiable_path)
+      end
+    end
+
     context "with target_type and (typed_target)_id parameters" do
       before do
         @notification = create(:notification, target: test_target)

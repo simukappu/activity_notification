@@ -28,7 +28,7 @@ module ActivityNotification
       super
       render json: {
         count: @notifications.size, 
-        notifications: @notifications.as_json(notification_json_options)
+        notifications: notifications_json(@notifications)
       }
     end
 
@@ -49,7 +49,7 @@ module ActivityNotification
       super
       render json: {
         count: @opened_notifications.size,
-        notifications: @opened_notifications.as_json(notification_json_options)
+        notifications: notifications_json(@opened_notifications)
       }
     end
 
@@ -70,7 +70,7 @@ module ActivityNotification
       super
       render json: {
         count: @destroyed_notifications.size,
-        notifications: @destroyed_notifications.as_json(notification_json_options)
+        notifications: notifications_json(@destroyed_notifications)
       }
     end
   
@@ -156,6 +156,24 @@ module ActivityNotification
           include: include_options,
           methods: [:notifiable_path, :printable_notifiable_name, :group_member_notifier_count, :group_notification_count] + polymorphic_association_json_methods(ActivityNotification::Notification)
         }
+      end
+
+      # Returns JSON of notifications in index responses.
+      # A notification whose notifiable was deleted has null notifiable_path and printable_notifiable_name
+      # so that one orphaned notification does not make the whole response fail.
+      # @api protected
+      # @param [Array<Notification>] notifications Notifications to render
+      # @return [Array<Hash>] JSON of the notifications
+      def notifications_json(notifications)
+        notifications.map do |notification|
+          if notification.notifiable.present?
+            notification.as_json(notification_json_options)
+          else
+            json_options = notification_json_options
+            json_options[:methods] -= [:notifiable_path, :printable_notifiable_name]
+            notification.as_json(json_options).merge('notifiable_path' => nil, 'printable_notifiable_name' => nil)
+          end
+        end
       end
 
       # Returns JSON of @notification
