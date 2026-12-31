@@ -1,4 +1,4 @@
-class <%= @target_prefix %>SubscriptionsController < ActivityNotification::SubscriptionsController
+class <%= @target_prefix %>SubscriptionsApiController < ActivityNotification::SubscriptionsApiController
   # GET /:target_type/:target_id/subscriptions
   # def index
   #   super

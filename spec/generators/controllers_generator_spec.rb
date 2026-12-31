@@ -50,6 +50,30 @@ describe ActivityNotification::Generators::ControllersGenerator, type: :generato
           it { is_expected.to exist }
           it { is_expected.to contain(/class Users::SubscriptionsWithDeviseController < ActivityNotification::SubscriptionsWithDeviseController/) }
         end
+
+        describe 'the notifications_api_controller' do
+          subject { file('app/controllers/users/notifications_api_controller.rb') }
+          it { is_expected.to exist }
+          it { is_expected.to contain(/class Users::NotificationsApiController < ActivityNotification::NotificationsApiController/) }
+        end
+
+        describe 'the notifications_api_with_devise_controller' do
+          subject { file('app/controllers/users/notifications_api_with_devise_controller.rb') }
+          it { is_expected.to exist }
+          it { is_expected.to contain(/class Users::NotificationsApiWithDeviseController < ActivityNotification::NotificationsApiWithDeviseController/) }
+        end
+
+        describe 'the subscriptions_api_controller' do
+          subject { file('app/controllers/users/subscriptions_api_controller.rb') }
+          it { is_expected.to exist }
+          it { is_expected.to contain(/class Users::SubscriptionsApiController < ActivityNotification::SubscriptionsApiController/) }
+        end
+
+        describe 'the subscriptions_api_with_devise_controller' do
+          subject { file('app/controllers/users/subscriptions_api_with_devise_controller.rb') }
+          it { is_expected.to exist }
+          it { is_expected.to contain(/class Users::SubscriptionsApiWithDeviseController < ActivityNotification::SubscriptionsApiWithDeviseController/) }
+        end
       end
 
       context 'with a controllers option as notifications and subscriptions' do

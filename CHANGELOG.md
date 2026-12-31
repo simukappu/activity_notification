@@ -7,6 +7,10 @@ Security Fixes:
 * Reject Action Cable channel subscriptions for `target_type` that is not a target model, and for `devise_type` that is not a Devise model, before querying the model
 * Honor the inactivity timeout of Devise `:timeoutable` module in `NotificationWithDeviseChannel`
 
+Bug Fixes:
+
+* Fix the API controller templates of `activity_notification:controllers` generator, which declared the HTML controller classes instead of the API controller classes
+
 ## 2.7.5 / 2026-12-31
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)
 
