@@ -15,7 +15,15 @@ module ActivityNotification
     end
 
     DEFAULT_VIEW_DIRECTORY = "default"
-  
+
+    # Returns view prefixes including the target view path for this request.
+    # This method overrides ActionView::ViewPaths#_prefixes, which returns the prefixes shared by the controller class.
+    # @api private
+    # @return [Array<String>] View prefixes
+    def _prefixes
+      @_target_view_prefixes || super
+    end
+
     protected
 
       # Sets @target instance variable from request parameters.
@@ -76,9 +84,11 @@ module ActivityNotification
       end
 
       # Sets view prefixes for target view path.
+      # Builds a new array for this request since the prefixes of the controller class are shared by all requests.
       # @api protected
       def set_view_prefixes
-        lookup_context.prefixes.prepend(target_view_path)
+        @_target_view_prefixes = [target_view_path] + self.class._prefixes
+        lookup_context.prefixes = @_target_view_prefixes
       end
 
       # Returns error response as Hash

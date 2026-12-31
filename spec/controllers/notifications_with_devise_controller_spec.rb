@@ -34,6 +34,18 @@ describe ActivityNotification::NotificationsWithDeviseController, type: :control
     end
   end
 
+  context "with requests for different targets" do
+    it "does not change view prefixes of the controller class" do
+      class_prefixes = described_class._prefixes.dup
+      sign_in unauthenticated_user
+      get_with_compatibility :index, { target_type: :admins, admin_id: test_target, devise_type: :users }, valid_session
+      expect(response.status).to eq(403)
+      get_with_compatibility :index, { target_type: :users, devise_type: :users }, valid_session
+      expect(response.status).to eq(200)
+      expect(described_class._prefixes).to eq(class_prefixes)
+    end
+  end
+
   context "unsigned in with devise" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 

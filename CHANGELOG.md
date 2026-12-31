@@ -1,3 +1,10 @@
+## 2.7.5 / Unreleased
+[Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)
+
+Security Fixes:
+
+* Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
+
 ## 2.7.4 / 2026-11-14
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.3...v2.7.4)
 
