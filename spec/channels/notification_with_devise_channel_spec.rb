@@ -89,6 +89,32 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
     end
   end
 
+  context "without target_id and (typed_target)_id parameters for devise integrated channel with session data" do
+    let(:target_params) { { target_type: target_type, devise_type: :users } }
+
+    def subscribe_with_session_key(session_key)
+      allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => session_key })
+      subscribe(target_params)
+    end
+
+    it "successfully subscribes with valid session data" do
+      subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+      expect(subscription).to have_stream_from("#{ActivityNotification.config.notification_channel_prefix}_#{test_target.to_class_name}#{ActivityNotification.config.composite_key_delimiter}#{test_target.id}")
+    end
+
+    it "rejects subscription with an outdated authenticatable salt" do
+      subscribe_with_session_key([[test_target.user.id], "outdated salt"])
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription for a resource that is not active for authentication" do
+      unconfirmed_user = create(:user)
+      create(:admin, user: unconfirmed_user)
+      subscribe_with_session_key([[unconfirmed_user.id], unconfirmed_user.authenticatable_salt])
+      expect(subscription).to be_rejected
+    end
+  end
+
   context "without target_id and (typed_target)_id parameters for devise integrated channel when finding current target fails" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 

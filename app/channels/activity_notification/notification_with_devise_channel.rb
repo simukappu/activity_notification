@@ -12,7 +12,11 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
       # @return [Object] Current signed-in target
       def find_current_target(devise_type = nil)
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
-        devise_type.to_model_class.find(session["warden.user.#{devise_type.to_resource_name}.key"][0][0])
+        key, salt = session["warden.user.#{devise_type.to_resource_name}.key"]
+        # Check the authenticatable salt and the activity of the resource as Devise does for each request,
+        # so that sessions invalidated by password changes or inactive resources are rejected
+        current_resource = devise_type.to_model_class.serialize_from_session(key, salt)
+        current_resource&.active_for_authentication? ? current_resource : nil
       end
 
       # Get current session from cookies.
