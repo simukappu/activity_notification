@@ -25,6 +25,7 @@
 import axios from 'axios'
 import Push from 'push.js'
 import Notification from './Notification.vue'
+import { targetApiPathOf, moveToSameOrigin } from '../../plugins/navigation.js'
 
 export default {
   name: 'NotificationsIndex',
@@ -42,11 +43,7 @@ export default {
     targetApiPath: {
       type: String,
       default: function (props) {
-        if (props.target_type && props.target_id) {
-          return '/' + props.target_type + '/' + props.target_id;
-        } else {
-          return '';
-        }
+        return targetApiPathOf(props.target_type, props.target_id);
       }
     },
     target: {
@@ -177,7 +174,7 @@ export default {
         body: data.notification.text,
         timeout: 5000,
         onClick: function () {
-          location.href = data.notification.notifiable_path;
+          moveToSameOrigin(data.notification.notifiable_path);
           this.close();
         }
       });

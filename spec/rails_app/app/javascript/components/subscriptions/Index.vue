@@ -56,6 +56,7 @@ import axios from 'axios'
 import Subscription from './Subscription.vue'
 import NotificationKey from './NotificationKey.vue'
 import NewSubscription from './NewSubscription.vue'
+import { targetApiPathOf } from '../../plugins/navigation.js'
 
 export default {
   name: 'SubscriptionsIndex',
@@ -74,11 +75,7 @@ export default {
     targetApiPath: {
       type: String,
       default: function (props) {
-        if (props.target_type && props.target_id) {
-          return '/' + props.target_type + '/' + props.target_id;
-        } else {
-          return '';
-        }
+        return targetApiPathOf(props.target_type, props.target_id);
       }
     },
     target: {

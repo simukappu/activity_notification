@@ -23,6 +23,7 @@ Security Fixes:
 * Authenticate the target in the controllers with `:with_devise` option right after setting the target, before loading notifications and subscriptions with request parameters. Different error responses revealed which notifications and subscriptions belonged to other targets
 * Check the authenticatable salt and `active_for_authentication?` of the signed-in resource in `NotificationWithDeviseChannel` as Devise does. A session cookie invalidated by a password change, or a locked or unconfirmed resource, could still subscribe to the notifications
 * Create instance-level subscriptions from the subscription controllers only for an existing record of a notifiable model, and add `Notifiable#instance_subscription_allowed?(target, key)` to restrict which targets can subscribe to a notifiable instance. It returns true by default, so override it when notifications of a notifiable must reach only the targets that can access it
+* Move only to same-origin URLs from API responses and encode route parameters in API paths of the sample single page application
 
 ## 2.7.4 / 2026-11-14
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.3...v2.7.4)

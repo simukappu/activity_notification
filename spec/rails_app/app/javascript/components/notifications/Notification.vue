@@ -23,6 +23,7 @@
 <script>
 import axios from 'axios'
 import NotificationContent from './NotificationContent.vue'
+import { moveToSameOrigin } from '../../plugins/navigation.js'
 
 export default {
   name: 'Notification',
@@ -68,7 +69,7 @@ export default {
         .put(this.targetApiPath + '/notifications/' + notification.id + '/open')
         .then(response => {
           if (response.status == 200) {
-            window.location.href = response.data.notification.notifiable_path;
+            moveToSameOrigin(response.data.notification.notifiable_path);
           }
         })
         .catch (error => {
@@ -82,7 +83,7 @@ export default {
         .get(this.targetApiPath + '/notifications/' + notification.id + '/move')
         .then(response => {
           if (response.status == 200) {
-            window.location.href = response.request.responseURL;
+            moveToSameOrigin(response.request.responseURL);
           }
         })
         .catch (error => {
