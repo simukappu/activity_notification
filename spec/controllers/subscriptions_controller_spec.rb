@@ -8,4 +8,36 @@ describe ActivityNotification::SubscriptionsController, type: :controller do
   let(:valid_session)      {}
 
   it_behaves_like :subscriptions_controller
+
+  context "with config.authorize_target_request" do
+    include ActivityNotification::ControllerSpec::RequestUtility
+
+    around do |example|
+      original = ActivityNotification.config.authorize_target_request
+      example.run
+      ActivityNotification.config.authorize_target_request = original
+    end
+
+    it "returns 403 when it returns false" do
+      ActivityNotification.config.authorize_target_request = ->(controller, target) { false }
+      get_with_compatibility :index, { target_type: target_type, typed_target_param => test_target }, valid_session
+      expect(response.status).to eq(403)
+      expect(JSON.parse(response.body)["error"]["message"]).to eq("Unauthorized target")
+    end
+
+    it "passes the controller and the target and processes the request when it returns true" do
+      ActivityNotification.config.authorize_target_request = ->(controller, target) { controller.is_a?(described_class) && target == test_target }
+      get_with_compatibility :index, { target_type: target_type, typed_target_param => test_target }, valid_session
+      expect(response.status).to eq(200)
+    end
+
+    it "shows a deprecation warning when it is not configured" do
+      ActivityNotification.config.authorize_target_request = nil
+      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
+      allow(ActivityNotification.deprecator).to receive(:warn)
+      get_with_compatibility :index, { target_type: target_type, typed_target_param => test_target }, valid_session
+      expect(response.status).to eq(200)
+      expect(ActivityNotification.deprecator).to have_received(:warn).with(/config.authorize_target_request is not configured/)
+    end
+  end
 end

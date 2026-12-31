@@ -142,6 +142,32 @@ module ActivityNotification
     #   @return [String] Base channel class for notification_channel.
     attr_accessor :parent_channel
 
+    # @overload authorize_target_request
+    #   Returns proc to authorize requests to the controllers without Devise integration
+    #   @return [Proc, nil] Proc to authorize requests to the controllers without Devise integration.
+    # @overload authorize_target_request=(value)
+    #   Sets proc to authorize requests to the controllers without Devise integration (NotificationsController, SubscriptionsController and their API controllers).
+    #   The proc is called with the controller instance and the target of the request, and the request is rejected with HTTP 403 unless it returns true.
+    #   The controllers show a deprecation warning when it is not configured, and will reject requests in activity_notification 2.8.0.
+    #   @example Allow only the signed-in user to access the user's own notifications
+    #     config.authorize_target_request = ->(controller, target) { controller.current_user == target }
+    #   @param [Proc, nil] authorize_target_request The new authorize_target_request
+    #   @return [Proc, nil] Proc to authorize requests to the controllers without Devise integration.
+    attr_accessor :authorize_target_request
+
+    # @overload authorize_target_subscription
+    #   Returns proc to authorize subscriptions to the Action Cable channels without Devise integration
+    #   @return [Proc, nil] Proc to authorize subscriptions to the Action Cable channels without Devise integration.
+    # @overload authorize_target_subscription=(value)
+    #   Sets proc to authorize subscriptions to the Action Cable channels without Devise integration (NotificationChannel and NotificationApiChannel).
+    #   The proc is called with the channel instance and the target of the subscription, and the subscription is rejected unless it returns true.
+    #   The channels show a deprecation warning when it is not configured, and will reject subscriptions in activity_notification 2.8.0.
+    #   @example Allow only the user identified by the connection to subscribe to the user's own notifications
+    #     config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
+    #   @param [Proc, nil] authorize_target_subscription The new authorize_target_subscription
+    #   @return [Proc, nil] Proc to authorize subscriptions to the Action Cable channels without Devise integration.
+    attr_accessor :authorize_target_subscription
+
     # @overload mailer_templates_dir
     #   Returns custom mailer templates directory
     #   @return [String] Custom mailer templates directory.
@@ -281,6 +307,8 @@ module ActivityNotification
       @parent_job                               = 'ActiveJob::Base'
       @parent_controller                        = 'ApplicationController'
       @parent_channel                           = 'ActionCable::Channel::Base'
+      @authorize_target_request                 = nil
+      @authorize_target_subscription            = nil
       @mailer_templates_dir                     = 'activity_notification/mailer'
       @opened_index_limit                       = 10
       @active_job_queue                         = :activity_notification

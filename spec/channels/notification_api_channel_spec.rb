@@ -7,6 +7,44 @@ describe ActivityNotification::NotificationApiChannel, type: :channel do
   let(:typed_target_param) { "user_id" }
   let(:extra_params)       { {} }
 
+  context "with config.authorize_target_subscription" do
+    around do |example|
+      original_authorizer = ActivityNotification.config.authorize_target_subscription
+      original_with_devise = User._notification_action_cable_with_devise
+      User._notification_action_cable_with_devise = false
+      example.run
+      ActivityNotification.config.authorize_target_subscription = original_authorizer
+      User._notification_action_cable_with_devise = original_with_devise
+    end
+
+    it "rejects subscription when it returns false" do
+      ActivityNotification.config.authorize_target_subscription = ->(channel, target) { false }
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription when it raises an error" do
+      ActivityNotification.config.authorize_target_subscription = ->(channel, target) { raise "error" }
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).to be_rejected
+    end
+
+    it "passes the channel and the target and subscribes when it returns true" do
+      ActivityNotification.config.authorize_target_subscription = ->(channel, target) { channel.is_a?(described_class) && target == test_target }
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).not_to be_rejected
+    end
+
+    it "shows a deprecation warning when it is not configured" do
+      ActivityNotification.config.authorize_target_subscription = nil
+      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
+      allow(ActivityNotification.deprecator).to receive(:warn)
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).not_to be_rejected
+      expect(ActivityNotification.deprecator).to have_received(:warn).with(/config.authorize_target_subscription is not configured/)
+    end
+  end
+
   it "rejects subscription for target_type that is not a target without querying the model" do
     article = create(:article)
     expect(Article).not_to receive(:find_by!)

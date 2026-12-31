@@ -37,7 +37,22 @@ if defined?(ActionCable)
       # @api protected
       # @return [Response] Returns connected or rejected
       def authenticate_target!
-        reject if @target.nil? || @target.notification_action_cable_with_devise?
+        reject and return if @target.nil? || @target.notification_action_cable_with_devise?
+        authorize_target_subscription!
+      end
+
+      # Authorize the subscription to the target with config.authorize_target_subscription
+      # @api protected
+      # @return [Response] Returns rejected when config.authorize_target_subscription returns false
+      def authorize_target_subscription!
+        authorizer = ActivityNotification.config.authorize_target_subscription
+        if authorizer.nil?
+          ActivityNotification.deprecator_warn_once(:authorize_target_subscription, "#{self.class.name} does not authorize subscriptions to targets since config.authorize_target_subscription is not configured. The channels without Devise integration will reject subscriptions unless it is configured in activity_notification 2.8.0. Configure it, e.g. config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }, or use action_cable_with_devise option.")
+        elsif !authorizer.call(self, @target)
+          reject
+        end
+      rescue
+        reject
       end
   end
 else

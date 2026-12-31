@@ -683,7 +683,7 @@ end
 
 Then, you can access *users/1/subscriptions* and use *[ActivityNotification::SubscriptionsController](/app/controllers/activity_notification/subscriptions_controller.rb)* or *[ActivityNotification::SubscriptionsWithDeviseController](/app/controllers/activity_notification/subscriptions_with_devise_controller.rb)* to manage the subscriptions.
 
-*ActivityNotification::SubscriptionsController* does not check that the requester is the target in the URL, as *ActivityNotification::NotificationsController* does not. Anyone who can reach the routes can read and change the subscriptions of any target. Use the *:with_devise* option, or authorize requests in your *config.parent_controller*, so that only the target itself can manage its subscriptions.
+*ActivityNotification::SubscriptionsController* does not check that the requester is the target in the URL, as *ActivityNotification::NotificationsController* does not. Anyone who can reach the routes can read and change the subscriptions of any target. Use the *:with_devise* option, or configure *config.authorize_target_request* (see [Authorizing requests without Devise](#authorizing-requests-without-devise)), so that only the target itself can manage its subscriptions.
 
 If you would like to customize subscription controllers or views, you can use generators like notifications:
 
@@ -740,11 +740,22 @@ When you want to use REST API backend integrated with Devise authentication, see
 
 You can see [sample single page application](/spec/rails_app/app/javascript/) using [Vue.js](https://vuejs.org) as a part of example Rails application. This sample application works with *activity_notification* REST API backend.
 
+#### Authorizing requests without Devise
+
+The controllers without Devise integration (*NotificationsController*, *SubscriptionsController* and their API controllers) call *config.authorize_target_request* with the controller and the target of the request, and return HTTP 403 unless it returns true. Configure it when you do not use the *:with_devise* option, for example:
+
+```ruby
+# config/initializers/activity_notification.rb
+config.authorize_target_request = ->(controller, target) { controller.current_user == target }
+```
+
+If your application already authorizes these requests in another way, such as in *config.parent_controller*, configure it to return true explicitly, e.g. *->(controller, target) { true }*. The controllers show a deprecation warning when it is not configured, and will reject requests in v2.8.0. See [Upcoming Changes in v2.8.0](/docs/Upgrade-to-2.8.md).
+
 #### Securing the REST API
 
 The controllers set the target from request parameters before the callbacks of *config.parent_controller* run, so a request for a target that does not exist returns 404 before your authentication runs, and unauthenticated clients can tell which target ids exist. Use the *:with_devise* option, or authenticate the routes with a routing constraint or a callback prepended in your parent controller, if this matters to your application.
 
-The REST API endpoints do not authenticate requests on their own. Authenticating requests and authorizing access to a target's notifications and subscriptions is the responsibility of your application. The recommended way is to use the *:with_devise* option so that only the authenticated resource can access its own records. See [REST API backend with Devise Token Auth](#rest-api-backend-with-devise-token-auth) for the setup. The controllers shipped for *:with_devise* return HTTP 403 for a target that does not belong to the authenticated resource.
+The REST API endpoints do not authenticate requests on their own. Authenticating requests and authorizing access to a target's notifications and subscriptions is the responsibility of your application. The recommended way is to use the *:with_devise* option so that only the authenticated resource can access its own records, or to configure *config.authorize_target_request* (see [Authorizing requests without Devise](#authorizing-requests-without-devise)). See [REST API backend with Devise Token Auth](#rest-api-backend-with-devise-token-auth) for the setup. The controllers shipped for *:with_devise* return HTTP 403 for a target that does not belong to the authenticated resource.
 
 By default, notification and subscription responses embed the associated records (target, notifiable, notifier, group, group members and subscription target) with all of their database columns. When those associated records are your user model, the response can include columns you may not want to expose to the frontend, such as authentication identifiers. Two options are available to reduce this exposure.
 
@@ -1045,7 +1056,16 @@ Then, *activity_notification* will broadcast configured notifications to target 
 
 *activity_notification* provides *[ActivityNotification::NotificationChannel](/app/channels/activity_notification/notification_channel.rb)* and *[ActivityNotification::NotificationApiChannel](/app/channels/activity_notification/notification_api_channel.rb)* to subscribe broadcasted notifications with Action Cable.
 
-These channels do not authenticate subscribers. Any client that can open an Action Cable connection can subscribe to the notifications of any target by sending its *target_type* and *target_id*, and receives the broadcasted notifications of the target. Use them only for targets whose notifications may be public, or authenticate subscribers with [Devise integration](#subscribing-notifications-with-devise-authentication) by *config.action_cable_with_devise* or *action_cable_with_devise* option of *acts_as_target*. Rejecting unauthenticated connections in your *ApplicationCable::Connection* is not enough, since an authenticated user can still subscribe to the notifications of other targets.
+These channels do not authenticate subscribers by themselves. Any client that can open an Action Cable connection can subscribe to the notifications of any target by sending its *target_type* and *target_id*, and receives the broadcasted notifications of the target. Authenticate subscribers with [Devise integration](#subscribing-notifications-with-devise-authentication) by *config.action_cable_with_devise* or *action_cable_with_devise* option of *acts_as_target*, or authorize them with *config.authorize_target_subscription*. Rejecting unauthenticated connections in your *ApplicationCable::Connection* is not enough, since an authenticated user can still subscribe to the notifications of other targets.
+
+*config.authorize_target_subscription* is called with the channel and the target, and the subscription is rejected unless it returns true. For example, with a connection identified by *current_user*:
+
+```ruby
+# config/initializers/activity_notification.rb
+config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
+```
+
+The channels show a deprecation warning when it is not configured, and will reject subscriptions in v2.8.0. See [Upcoming Changes in v2.8.0](/docs/Upgrade-to-2.8.md).
 
 The channels of *activity_notification* accept subscriptions even when broadcasting with Action Cable is disabled, as long as your application mounts the Action Cable server. If you do not use them, reject their subscriptions with a parent channel configured by *config.parent_channel*, for example:
 

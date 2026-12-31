@@ -110,6 +110,16 @@ ActivityNotification.configure do |config|
   # and any client that can open an ActionCable connection can subscribe to the notifications of any target.
   config.action_cable_with_devise = false
 
+  # Configure how the controllers without Devise integration authorize requests to targets.
+  # The proc is called with the controller and the target, and the request is rejected with HTTP 403 unless it returns true.
+  # The controllers show a deprecation warning when it is not configured, and will reject requests in activity_notification 2.8.0.
+  # config.authorize_target_request = ->(controller, target) { controller.current_user == target }
+
+  # Configure how the Action Cable channels without Devise integration authorize subscriptions to targets.
+  # The proc is called with the channel and the target, and the subscription is rejected unless it returns true.
+  # The channels show a deprecation warning when it is not configured, and will reject subscriptions in activity_notification 2.8.0.
+  # config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
+
   # Configure notification channel prefix for ActionCable.
   config.notification_channel_prefix = 'activity_notification_channel'
 
