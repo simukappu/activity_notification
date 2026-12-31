@@ -29,13 +29,16 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
       # @return [Object] Target instance (Reject subscription when request parameters are not enough)
       def set_target
         reject and return if (target_type = params[:target_type]).blank?
-        if params[:target_id].blank? && params["#{target_type.to_s.to_resource_name[/([^\/]+)$/]}_id"].blank?
+        if params[:target_id].blank? && params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"].blank?
           reject and return if params[:devise_type].blank?
           current_target = find_current_target(params[:devise_type])
           params[:target_id] = target_type.to_model_class.resolve_current_devise_target(current_target)
           reject and return if params[:target_id].blank?
         end
         super
+      rescue
+        # Reject when the session has no signed-in resource
+        reject
       end
 
       # Authenticate the target of requested notification with authenticated devise resource.

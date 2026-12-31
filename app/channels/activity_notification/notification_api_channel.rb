@@ -10,5 +10,7 @@ class ActivityNotification::NotificationApiChannel < ActivityNotification::Notif
     rescue
       reject
     end
+    # Keep subscribed private as ActionCable::Channel::Base does, so that clients cannot call it as an action
+    private :subscribed
   end
 end

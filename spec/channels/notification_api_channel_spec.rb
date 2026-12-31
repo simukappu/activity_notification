@@ -7,6 +7,10 @@ describe ActivityNotification::NotificationApiChannel, type: :channel do
   let(:typed_target_param) { "user_id" }
   let(:extra_params)       { {} }
 
+  it "does not allow clients to call subscribed as an action" do
+    expect(described_class.action_methods).not_to include("subscribed")
+  end
+
   context "when target.notification_action_cable_with_devise? returns true" do
     before do
       @user_notification_action_cable_with_devise = User._notification_action_cable_with_devise

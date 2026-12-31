@@ -13,6 +13,8 @@ if defined?(ActionCable)
     rescue
       reject
     end
+    # Keep subscribed private as ActionCable::Channel::Base does, so that clients cannot call it as an action
+    private :subscribed
 
     protected
 
@@ -24,7 +26,7 @@ if defined?(ActionCable)
         target_class = target_type.to_s.to_model_class
         @target = params[:target_id].present? ?
           target_class.find_by!(id: params[:target_id]) :
-          target_class.find_by!(id: params["#{target_type.to_s.to_resource_name[/([^\/]+)$/]}_id"])
+          target_class.find_by!(id: params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"])
         rescue
         reject
       end

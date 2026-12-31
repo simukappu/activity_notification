@@ -68,6 +68,35 @@ describe ActivityNotification::NotificationApiWithDeviseChannel, type: :channel 
     end
   end
 
+  context "without target_id and (typed_target)_id parameters for devise integrated channel with invalid credentials" do
+    let(:target_params) { { target_type: target_type, devise_type: :users } }
+
+    before do
+      sign_in test_target.user
+    end
+
+    it "rejects subscription with unknown uid" do
+      subscribe(target_params.merge(@auth_headers).merge('uid' => 'unknown@example.com'))
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription with invalid token" do
+      subscribe(target_params.merge(@auth_headers).merge('access-token' => 'invalid'))
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription with uid that is not a String without querying the uid" do
+      expect(User).not_to receive(:find_by)
+      subscribe(target_params.merge(@auth_headers).merge('uid' => { '$regex' => '.*' }))
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription with access-token that is not a String" do
+      subscribe(target_params.merge(@auth_headers).merge('access-token' => ['invalid']))
+      expect(subscription).to be_rejected
+    end
+  end
+
   context "without target_id and (typed_target)_id parameters for devise integrated channel with devise_type option" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 

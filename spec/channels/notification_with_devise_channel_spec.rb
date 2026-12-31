@@ -89,6 +89,16 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
     end
   end
 
+  context "without target_id and (typed_target)_id parameters for devise integrated channel when finding current target fails" do
+    let(:target_params) { { target_type: target_type, devise_type: :users } }
+
+    it "rejects subscription" do
+      allow_any_instance_of(described_class).to receive(:find_current_target).and_raise(ActiveRecord::RecordNotFound)
+      subscribe(target_params)
+      expect(subscription).to be_rejected
+    end
+  end
+
   context "without target_id and (typed_target)_id parameters for devise integrated channel with devise_type option" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 
