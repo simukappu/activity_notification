@@ -55,13 +55,23 @@ module ActivityNotification
         index_options = options.slice(:filter, :limit, :without_grouping, :with_group_members, :filtered_by_type, :filtered_by_group_type, :filtered_by_group_id, :filtered_by_key, :later_than, :earlier_than)
         {
           id:                          notification.id,
-          view:                        render_notification_message(notification, options),
+          view:                        render_notification_view(notification, options),
           text:                        notification.text(options),
           notifiable_path:             notification.notifiable_path,
           group_owner_id:              notification.group_owner_id,
-          group_owner_view:            notification.group_owner? ? nil : render_notification_message(notification.group_owner, options),
+          group_owner_view:            notification.group_owner? ? nil : render_notification_view(notification.group_owner, options),
           unopened_notification_count: notification.target.unopened_notification_count(index_options)
         }
+      end
+
+      # Render notification view to broadcast as HTML
+      # @param [Notification] notification Notification instance
+      # @param [Hash] options Options for rendering
+      # @return [String] Rendered view as HTML
+      def render_notification_view(notification, options = {})
+        view = render_notification_message(notification, options)
+        # Escape plain text rendered with i18n: true or fallback: :text since clients insert the view as HTML
+        view.html_safe? ? view : ERB::Util.html_escape(view)
       end
     end
   end

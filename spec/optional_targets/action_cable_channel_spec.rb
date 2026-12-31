@@ -22,6 +22,28 @@ describe ActivityNotification::OptionalTarget::ActionCableChannel do
     end
   end
 
+  describe "#format_message" do
+    let(:notification) { create(:notification, key: 'article.update', parameters: { article_title: '<img src=x onerror=alert(1)>' }) }
+
+    it "broadcasts the rendered template as the view" do
+      expect(test_instance.format_message(notification)[:view]).to be_include("<div class='notification_list")
+    end
+
+    it "escapes the i18n text in the view with i18n option" do
+      view = test_instance.format_message(notification, i18n: true)[:view]
+      expect(view).to eq('Article &quot;&lt;img src=x onerror=alert(1)&gt;&quot; has been updated')
+    end
+
+    it "escapes the i18n text in the view with fallback: :text option" do
+      view = test_instance.format_message(notification, partial_root: 'activity_notification/optional_targets/hoge', fallback: :text)[:view]
+      expect(view).to eq('Article &quot;&lt;img src=x onerror=alert(1)&gt;&quot; has been updated')
+    end
+
+    it "keeps the i18n text unescaped in the text" do
+      expect(test_instance.format_message(notification, i18n: true)[:text]).to eq('Article "<img src=x onerror=alert(1)>" has been updated')
+    end
+  end
+
   describe "as protected instance methods" do
     describe "#render_notification_message" do
       context "as default" do

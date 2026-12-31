@@ -32,6 +32,16 @@ describe ActivityNotification::OptionalTarget::Slack do
         end
       end
 
+      context "with names including Slack control sequences" do
+        it "escapes the names" do
+          notification = create(:notification)
+          allow(notification.notifiable).to receive(:printable_notifiable_name).and_return('comment "<!channel> <https://example.com|link> & more"')
+          message = test_instance.send(:render_notification_message, notification)
+          expect(message).to be_include('comment "&lt;!channel&gt; &lt;https://example.com|link&gt; &amp; more"')
+          expect(message).to start_with("<!channel>,")
+        end
+      end
+
       context "with unexisting template as fallback option" do
         it "raise ActionView::MissingTemplate" do
           expect { expect(test_instance.send(:render_notification_message, create(:notification), fallback: :hoge)) }
