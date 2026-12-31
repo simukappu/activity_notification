@@ -107,7 +107,8 @@ module ActionDispatch::Routing
     #   notify_to :users, with_subscription: true
     # or you can also set options for subscription path:
     #   notify_to :users, with_subscription: { except: [:index] }
-    # If you configure this :with_subscription option with :with_devise option, with_subscription paths are also automatically configured with devise authentication as the same as notifications
+    # If you configure this :with_subscription option with :with_devise option, with_subscription paths are also automatically configured with devise authentication as the same as notifications.
+    # A :controller in :with_subscription option replaces the controller with devise authentication, so specify a controller inheriting from SubscriptionsWithDeviseController.
     #   notify_to :users, with_devise: :users, with_subscription: true
     #
     # @example Define notify_to in config/routes.rb

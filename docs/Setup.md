@@ -868,6 +868,12 @@ If the customization at the views level is not enough, you can customize each co
     notify_to :users, controller: 'users/notifications'
     ```
 
+    With the *:with_devise* option, route to the generated controller with Devise authentication, such as *users/notifications_with_devise*. A route with the *:with_devise* option raises *ActivityNotification::ConfigError* when it reaches a controller without Devise authentication:
+
+    ```ruby
+    notify_to :users, with_devise: :users, controller: 'users/notifications_with_devise'
+    ```
+
 3. Finally, change or extend the desired controller actions.
 
     You can completely override a controller action

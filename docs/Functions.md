@@ -701,6 +701,12 @@ If you would like to customize subscription controllers or views, you can use ge
         notify_to :users, with_subscription: { controller: 'users/subscriptions' }
         ```
 
+        With the *:with_devise* option, route to the generated controller with Devise authentication. A route with the *:with_devise* option raises *ActivityNotification::ConfigError* when it reaches a controller without Devise authentication:
+
+        ```ruby
+        notify_to :users, with_devise: :users, with_subscription: { controller: 'users/subscriptions_with_devise' }
+        ```
+
 * Customize subscription views
 
     ```console

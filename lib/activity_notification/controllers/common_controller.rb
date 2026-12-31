@@ -28,8 +28,10 @@ module ActivityNotification
 
       # Sets @target instance variable from request parameters.
       # @api protected
+      # @raise [ActivityNotification::ConfigError] When a route with the :with_devise option reaches a controller without Devise authentication
       # @return [Object] Target instance (Returns HTTP 400 when request parameters are invalid)
       def set_target
+        reject_devise_route_without_devise_authentication
         if (target_type = params[:target_type]).present?
           target_class = target_type.to_model_class
           @target = params[:target_id].present? ?
@@ -38,6 +40,20 @@ module ActivityNotification
         else
           render status: 400, json: error_response(code: 400, message: "Invalid parameter", type: "Parameter is missing or the value is empty: target_type")
         end
+      end
+
+      # Rejects a route configured with the :with_devise option that reaches a controller without Devise authentication.
+      # The :with_devise routing option adds devise_type to the route defaults and selects a *_with_devise controller,
+      # but an explicit :controller option, or the :controller key of the :with_subscription option, replaces that controller.
+      # Without this check such a route would serve any target without authenticating the request.
+      # @api protected
+      # @raise [ActivityNotification::ConfigError] When the route has devise_type but this controller does not include DeviseAuthenticationController
+      # @return [void]
+      def reject_devise_route_without_devise_authentication
+        return if request.path_parameters[:devise_type].blank? || is_a?(ActivityNotification::DeviseAuthenticationController)
+        raise ActivityNotification::ConfigError,
+          "#{self.class.name} is routed with the :with_devise option, but it does not include ActivityNotification::DeviseAuthenticationController. " \
+          "Route to a controller that inherits from an activity_notification *_with_devise controller, or remove the :with_devise option."
       end
 
       # Validate target with belonging model (e.g. Notification and Subscription)
