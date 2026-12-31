@@ -40,6 +40,79 @@ if ActivityNotification.config.orm == :dynamoid
       end
     end
 
+    context "with records in the table" do
+      before do
+        @notification = create(:notification)
+      end
+
+      context "first" do
+        it "returns nil" do
+          expect(none.first).to be_nil
+        end
+
+        it "returns empty array with limit" do
+          expect(none.first(2)).to eq([])
+        end
+      end
+
+      context "last" do
+        it "returns nil" do
+          expect(none.last).to be_nil
+        end
+      end
+
+      context "each" do
+        it "yields no records" do
+          expect { |b| none.each(&b) }.not_to yield_control
+        end
+      end
+
+      context "to_a" do
+        it "returns empty array" do
+          expect(none.to_a).to eq([])
+        end
+      end
+
+      context "pluck" do
+        it "returns empty array" do
+          expect(none.pluck(:id)).to eq([])
+        end
+      end
+
+      context "find_by_pages" do
+        it "yields no pages" do
+          expect { |b| none.find_by_pages(&b) }.not_to yield_control
+        end
+      end
+
+      context "items" do
+        it "returns no raw items" do
+          expect(none.send(:items).to_a).to eq([])
+        end
+      end
+
+      context "delete_all" do
+        it "deletes no records" do
+          none.delete_all
+          expect(ActivityNotification::Notification.all.to_a).to eq([@notification])
+        end
+      end
+
+      context "destroy_all" do
+        it "deletes no records" do
+          expect(none.destroy_all).to be_nil
+          expect(ActivityNotification::Notification.all.to_a).to eq([@notification])
+        end
+      end
+
+      context "update_all" do
+        it "updates no records" do
+          none.update_all(opened_at: Time.current)
+          expect(ActivityNotification::Notification.find(@notification.id).opened_at).to be_nil
+        end
+      end
+    end
+
     context "empty?" do
       it "returns true" do
         expect(none.empty?).to be_truthy

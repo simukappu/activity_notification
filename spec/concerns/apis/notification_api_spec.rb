@@ -686,6 +686,25 @@ shared_examples_for :notification_api do
         end
       end
 
+      context 'with blank filtered_by_group_id option' do
+        it "destroys no notifications of the target" do
+          described_class.destroy_all_of(@user_1, { filtered_by_group_type: 'Comment', filtered_by_group_id: '' })
+          expect(@user_1.notifications.count).to eq(2)
+        end
+
+        it "does not destroy any notifications of the other targets" do
+          described_class.notify_to(@user_2, @article, group: @article, key: 'key.1')
+          described_class.destroy_all_of(@user_2, { filtered_by_group_type: 'Comment', filtered_by_group_id: '' })
+          expect(@user_1.notifications.count).to eq(2)
+          expect(@user_2.notifications.count).to eq(1)
+        end
+
+        it "does not destroy notifications of the other targets with ids option" do
+          described_class.destroy_all_of(@user_2, { filtered_by_group_type: 'Comment', filtered_by_group_id: '', ids: @user_1.notifications.map(&:id) })
+          expect(@user_1.notifications.count).to eq(2)
+        end
+      end
+
       context 'with filtered_by_key options' do
         it "destroys filtered notifications only" do
           described_class.destroy_all_of(@user_1, { filtered_by_key: 'key.2' })

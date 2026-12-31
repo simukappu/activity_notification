@@ -3,6 +3,7 @@
 
 Security Fixes:
 
+* Fix `destroy_all` of notifications with Dynamoid ORM deleting the notifications of every target in the table when a filter option resolves to no records, such as a blank `filtered_by_group_id`. `Dynamoid::Criteria::None` no longer reads or deletes any items ([GHSA-4mhw-w428-m34g](https://github.com/simukappu/activity_notification/security/advisories/GHSA-4mhw-w428-m34g))
 * Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
 
 ## 2.7.4 / 2026-11-14

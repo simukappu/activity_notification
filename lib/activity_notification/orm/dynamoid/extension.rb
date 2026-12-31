@@ -8,6 +8,7 @@ module Dynamoid # :nodoc: all
   # @private
   module Criteria
     # @private
+    # None has no conditions of the original chain, so it must never read or delete items in the table.
     class None < Chain
       def ==(other)
         other.is_a?(None)
@@ -21,11 +22,41 @@ module Dynamoid # :nodoc: all
         0
       end
 
+      def first(*args)
+        args.empty? ? nil : []
+      end
+
+      def last
+        nil
+      end
+
+      def pluck(*args)
+        []
+      end
+
+      def find_by_pages(&block)
+        [].each(&block)
+      end
+
       def delete_all
+      end
+
+      # Chain#destroy_all is an alias of the original Chain#delete_all, so it needs its own override
+      def destroy_all
       end
 
       def empty?
         true
+      end
+
+      private
+
+      def pages
+        []
+      end
+
+      def raw_pages
+        []
       end
     end
 
