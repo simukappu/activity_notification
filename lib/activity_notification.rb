@@ -24,6 +24,12 @@ module ActivityNotification
     autoload :Helpers,        'activity_notification/mailers/helpers'
   end
 
+  # Returns deprecator of ActivityNotification.
+  # @return [ActiveSupport::Deprecation] Deprecator of ActivityNotification
+  def self.deprecator
+    @deprecator ||= ActiveSupport::Deprecation.new("2.8.0", "activity_notification")
+  end
+
   # Returns configuration object of ActivityNotification.
   def self.config
     @config ||= ActivityNotification::Config.new
@@ -33,7 +39,6 @@ module ActivityNotification
   # All available options and their defaults are in the example below:
   # @example Initializer for Rails
   #   ActivityNotification.configure do |config|
-  #     config.enabled            = true
   #     config.table_name         = "notifications"
   #     config.email_enabled      = false
   #     config.mailer_sender      = nil

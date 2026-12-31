@@ -742,6 +742,8 @@ You can see [sample single page application](/spec/rails_app/app/javascript/) us
 
 #### Securing the REST API
 
+The controllers set the target from request parameters before the callbacks of *config.parent_controller* run, so a request for a target that does not exist returns 404 before your authentication runs, and unauthenticated clients can tell which target ids exist. Use the *:with_devise* option, or authenticate the routes with a routing constraint or a callback prepended in your parent controller, if this matters to your application.
+
 The REST API endpoints do not authenticate requests on their own. Authenticating requests and authorizing access to a target's notifications and subscriptions is the responsibility of your application. The recommended way is to use the *:with_devise* option so that only the authenticated resource can access its own records. See [REST API backend with Devise Token Auth](#rest-api-backend-with-devise-token-auth) for the setup. The controllers shipped for *:with_devise* return HTTP 403 for a target that does not belong to the authenticated resource.
 
 By default, notification and subscription responses embed the associated records (target, notifiable, notifier, group, group members and subscription target) with all of their database columns. When those associated records are your user model, the response can include columns you may not want to expose to the frontend, such as authentication identifiers. Two options are available to reduce this exposure.
@@ -1036,6 +1038,15 @@ Then, *activity_notification* will broadcast configured notifications to target 
 *activity_notification* provides *[ActivityNotification::NotificationChannel](/app/channels/activity_notification/notification_channel.rb)* and *[ActivityNotification::NotificationApiChannel](/app/channels/activity_notification/notification_api_channel.rb)* to subscribe broadcasted notifications with Action Cable.
 
 These channels do not authenticate subscribers. Any client that can open an Action Cable connection can subscribe to the notifications of any target by sending its *target_type* and *target_id*, and receives the broadcasted notifications of the target. Use them only for targets whose notifications may be public, or authenticate subscribers with [Devise integration](#subscribing-notifications-with-devise-authentication) by *config.action_cable_with_devise* or *action_cable_with_devise* option of *acts_as_target*. Rejecting unauthenticated connections in your *ApplicationCable::Connection* is not enough, since an authenticated user can still subscribe to the notifications of other targets.
+
+The channels of *activity_notification* accept subscriptions even when broadcasting with Action Cable is disabled, as long as your application mounts the Action Cable server. If you do not use them, reject their subscriptions with a parent channel configured by *config.parent_channel*, for example:
+
+```ruby
+class ApplicationCable::NotificationParentChannel < ActionCable::Channel::Base
+  # activity_notification channels are not used in this application
+  before_subscribe { reject }
+end
+```
 
 You can simply create subscriptions for the specified target in your view like this:
 

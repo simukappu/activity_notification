@@ -1,9 +1,5 @@
 ActivityNotification.configure do |config|
 
-  # Configure if all activity notifications are enabled
-  # Set false when you want to turn off activity notifications
-  config.enabled = true
-
   # Configure ORM name for ActivityNotification.
   # Set :active_record, :mongoid or :dynamoid.
   ENV['AN_ORM'] = 'active_record' if ['mongoid', 'dynamoid'].exclude?(ENV['AN_ORM'])

@@ -32,6 +32,52 @@ describe ActivityNotification::Config do
     end
   end
 
+  describe "config.enabled" do
+    let(:config) { ActivityNotification::Config.new }
+
+    it "shows a deprecation warning when it is set false" do
+      expect(ActivityNotification.deprecator).to receive(:warn).with(/config.enabled has no effect/)
+      config.enabled = false
+      expect(config.enabled).to eq(false)
+    end
+
+    it "shows no deprecation warning when it is set true" do
+      expect(ActivityNotification.deprecator).not_to receive(:warn)
+      config.enabled = true
+      expect(config.enabled).to eq(true)
+    end
+  end
+
+  describe "config.composite_key_delimiter" do
+    let(:config) { ActivityNotification::Config.new }
+
+    it "shows a deprecation warning for a delimiter that can occur in class names with dynamoid ORM" do
+      config.orm = :dynamoid
+      expect(ActivityNotification.deprecator).to receive(:warn).with(/can occur in class names/).twice
+      config.composite_key_delimiter = ':'
+      config.composite_key_delimiter = ''
+      expect(config.composite_key_delimiter).to eq('')
+    end
+
+    it "shows a deprecation warning when dynamoid ORM is set after such a delimiter" do
+      config.composite_key_delimiter = '_'
+      expect(ActivityNotification.deprecator).to receive(:warn).with(/can occur in class names/)
+      config.orm = :dynamoid
+    end
+
+    it "shows no deprecation warning for a delimiter that does not occur in class names" do
+      config.orm = :dynamoid
+      expect(ActivityNotification.deprecator).not_to receive(:warn)
+      config.composite_key_delimiter = '|'
+    end
+
+    it "shows no deprecation warning with other ORMs" do
+      config.orm = :active_record
+      expect(ActivityNotification.deprecator).not_to receive(:warn)
+      config.composite_key_delimiter = ':'
+    end
+  end
+
   describe "config.store_with_associated_records" do
     let(:target) { create(:confirmed_user) }
 

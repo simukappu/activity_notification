@@ -11,6 +11,15 @@ Bug Fixes:
 
 * Fix the API controller templates of `activity_notification:controllers` generator, which declared the HTML controller classes instead of the API controller classes
 
+Deprecations:
+
+* Deprecate `config.enabled`, which has no effect. Setting it false shows a deprecation warning, and will raise `ActivityNotification::ConfigError` in 2.8.0
+* Show a deprecation warning for `config.composite_key_delimiter` that can occur in class names, such as `':'`, with Dynamoid ORM. Such a delimiter can resolve keys of namespaced models to other models. It will raise `ActivityNotification::ConfigError` in 2.8.0
+
+Enhancements:
+
+* Document that the Action Cable channels accept subscriptions while broadcasting is disabled, and that the controllers set the target before the callbacks of `config.parent_controller`
+
 ## 2.7.5 / 2026-12-31
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)
 

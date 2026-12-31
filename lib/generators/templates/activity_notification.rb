@@ -1,9 +1,5 @@
 ActivityNotification.configure do |config|
 
-  # Configure if all activity notifications are enabled
-  # Set false when you want to turn off activity notifications
-  config.enabled = true
-
   # Configure ORM name for ActivityNotification.
   # Set :active_record, :mongoid or :dynamoid.
   ENV['AN_ORM'] = 'active_record' if ['mongoid', 'dynamoid'].exclude?(ENV['AN_ORM'])
@@ -90,6 +86,7 @@ ActivityNotification.configure do |config|
   config.active_job_queue = :activity_notification
 
   # Configure delimiter of composite key for DynamoDB.
+  # Use a delimiter that does not occur in class names, such as '#' (default).
   # config.composite_key_delimiter = '#'
 
   # Configure if activity_notification stores notification records including associated records like target and notifiable..

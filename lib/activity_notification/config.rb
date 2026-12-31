@@ -8,13 +8,10 @@ module ActivityNotification
     attr_reader :orm
 
     # @overload enabled
-    #   Returns whether ActivityNotification is enabled
+    #   Returns whether ActivityNotification is enabled.
+    #   This option is deprecated and has no effect.
     #   @return [Boolean] Whether ActivityNotification is enabled.
-    # @overload enabled=(value)
-    #   Sets whether ActivityNotification is enabled
-    #   @param [Boolean] enabled The new enabled
-    #   @return [Boolean] Whether ActivityNotification is enabled.
-    attr_accessor :enabled
+    attr_reader :enabled
 
     # @overload notification_table_name
     #   Returns table name to store notifications
@@ -175,11 +172,7 @@ module ActivityNotification
     # @overload composite_key_delimiter
     #   Returns Delimiter of composite key for DynamoDB
     #   @return [String] Delimiter of composite key for DynamoDB.
-    # @overload composite_key_delimiter=(value)
-    #   Sets delimiter of composite key for DynamoDB
-    #   @param [Symbol] composite_key_delimiter The new delimiter of composite key for DynamoDB
-    #   @return [Symbol] Delimiter of composite key for DynamoDB.
-    attr_accessor :composite_key_delimiter
+    attr_reader :composite_key_delimiter
 
     # @overload store_with_associated_records
     #   Returns whether activity_notification stores notification records including associated records like target and notifiable
@@ -299,6 +292,27 @@ module ActivityNotification
     # @return [Symbol] ORM name for ActivityNotification (:active_record, :mongoid or :dynamodb).
     def orm=(orm)
       @orm = orm.to_sym
+      warn_unsafe_composite_key_delimiter
+    end
+
+    # Sets whether ActivityNotification is enabled.
+    # This option is deprecated and has no effect. Setting it false shows a deprecation warning.
+    # @param [Boolean] enabled The new enabled
+    # @return [Boolean] Whether ActivityNotification is enabled.
+    def enabled=(enabled)
+      unless enabled
+        ActivityNotification.deprecator.warn("config.enabled has no effect, and setting it false does not turn off activity_notification. Remove config.enabled from your initializer. Setting it false will raise ActivityNotification::ConfigError in activity_notification 2.8.0.")
+      end
+      @enabled = enabled
+    end
+
+    # Sets delimiter of composite key for DynamoDB.
+    # A delimiter that can occur in class names shows a deprecation warning with Dynamoid ORM.
+    # @param [String] composite_key_delimiter The new delimiter of composite key for DynamoDB
+    # @return [String] Delimiter of composite key for DynamoDB.
+    def composite_key_delimiter=(composite_key_delimiter)
+      @composite_key_delimiter = composite_key_delimiter
+      warn_unsafe_composite_key_delimiter
     end
 
     # Sets whether activity_notification stores notification records including associated records like target and notifiable.
@@ -309,6 +323,15 @@ module ActivityNotification
       if store_with_associated_records && [:mongoid, :dynamoid].exclude?(@orm) then raise ActivityNotification::ConfigError, "config.store_with_associated_records can be set true only when you use mongoid or dynamoid ORM." end
       @store_with_associated_records = store_with_associated_records
     end
+
+    # Shows a deprecation warning when the delimiter of composite key can occur in class names with Dynamoid ORM.
+    # Such a delimiter can make composite keys of namespaced models resolve to other models, e.g. 'Team::Member:1' with ':' to Team 1.
+    # @return [void]
+    def warn_unsafe_composite_key_delimiter
+      return unless @orm == :dynamoid && (@composite_key_delimiter.to_s.empty? || @composite_key_delimiter.to_s.match?(/\A[A-Za-z0-9_:]+\z/))
+      ActivityNotification.deprecator.warn("config.composite_key_delimiter #{@composite_key_delimiter.inspect} can occur in class names, which can make composite keys of namespaced models resolve to other models with Dynamoid ORM. Use a delimiter such as '#' (default). It will raise ActivityNotification::ConfigError in activity_notification 2.8.0.")
+    end
+    private :warn_unsafe_composite_key_delimiter
 
     # Returns default email subscription value to use when the subscription record does not configured
     # @return [Boolean] Default email subscription value to use when the subscription record does not configured.
