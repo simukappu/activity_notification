@@ -3,14 +3,17 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
   if defined?(ActionCable)
     # Include PolymorphicHelpers to resolve string extentions
     include ActivityNotification::PolymorphicHelpers
+    after_subscribe :start_reauthentication_timer
 
     protected
 
       # Find current signed-in target from Devise session data.
       # @api protected
       # @param [String] devise_type Class name of authenticated Devise resource
+      # @param [Boolean] reauthentication Whether it authenticates the subscriber again after subscribing.
+      #   The inactivity timeout is not checked then, since the session cookie of the connection is not updated by later requests.
       # @return [Object] Current signed-in target
-      def find_current_target(devise_type = nil)
+      def find_current_target(devise_type = nil, reauthentication: false)
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
         devise_class = devise_type.to_model_class
         # Do not call the lookup on classes that are not Devise models
@@ -22,7 +25,7 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
         current_resource = devise_class.serialize_from_session(key, salt)
         return nil unless current_resource&.active_for_authentication?
         # Check the inactivity timeout of Devise :timeoutable module with the last request time in the session
-        return nil if current_resource.respond_to?(:timedout?) && current_resource.timedout?(last_request_at(scope))
+        return nil if !reauthentication && current_resource.respond_to?(:timedout?) && current_resource.timedout?(last_request_at(scope))
         current_resource
       end
 

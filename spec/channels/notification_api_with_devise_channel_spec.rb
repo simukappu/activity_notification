@@ -103,6 +103,36 @@ describe ActivityNotification::NotificationApiWithDeviseChannel, type: :channel 
     end
   end
 
+  context "with config.action_cable_reauthentication_interval" do
+    let(:target_params) { { target_type: target_type, devise_type: :users } }
+
+    around do |example|
+      original = ActivityNotification.config.action_cable_reauthentication_interval
+      ActivityNotification.config.action_cable_reauthentication_interval = 60
+      example.run
+      ActivityNotification.config.action_cable_reauthentication_interval = original
+    end
+
+    before do
+      sign_in test_target.user
+      @timers = []
+      allow_any_instance_of(described_class).to receive(:start_periodic_timer) { |_channel, callback, every:| @timers << [callback, every]; double(shutdown: nil) }
+      subscribe(target_params.merge(@auth_headers))
+    end
+
+    it "keeps streaming while the token is valid" do
+      expect(@timers.map(&:last)).to eq([60])
+      subscription.instance_exec(&@timers.first.first)
+      expect(subscription.streams).not_to be_empty
+    end
+
+    it "stops streaming when the token is revoked" do
+      test_target.user.update!(tokens: {})
+      subscription.instance_exec(&@timers.first.first)
+      expect(subscription.streams).to be_empty
+    end
+  end
+
   context "without target_id and (typed_target)_id parameters for devise integrated channel with devise_type option" do
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 

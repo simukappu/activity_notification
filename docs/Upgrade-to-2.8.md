@@ -45,6 +45,12 @@ v2.7.6 shows a deprecation warning when the method is not defined. Define it in 
 
 v2.7.6 adds the option with nil (no limit) as the default. Set it explicitly in your initializer.
 
+## Default of config.action_cable_reauthentication_interval
+
+*config.action_cable_reauthentication_interval* will have a default value, so that the Action Cable channels with Devise integration check the session or the token of subscribers again periodically, and stop streaming to subscribers who signed out or whose token expired.
+
+v2.7.6 adds the option with nil (check only when subscribing) as the default. Set it explicitly in your initializer. If you use *change_headers_on_each_request* option of Devise Token Auth, make your client subscribe again with the new token, or set nil to keep the current behavior.
+
 ## Configuration errors
 
 The following settings show deprecation warnings in v2.7.6 and will raise *ActivityNotification::ConfigError* in v2.8.0:

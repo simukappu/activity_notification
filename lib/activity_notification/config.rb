@@ -168,6 +168,18 @@ module ActivityNotification
     #   @return [Proc, nil] Proc to authorize subscriptions to the Action Cable channels without Devise integration.
     attr_accessor :authorize_target_subscription
 
+    # @overload action_cable_reauthentication_interval
+    #   Returns interval in seconds to authenticate subscribers of the Action Cable channels with Devise integration again
+    #   @return [Integer, nil] Interval in seconds to authenticate subscribers again.
+    # @overload action_cable_reauthentication_interval=(value)
+    #   Sets interval in seconds to authenticate subscribers of the Action Cable channels with Devise integration (NotificationWithDeviseChannel and NotificationApiWithDeviseChannel) again.
+    #   The channels stop streaming to subscribers whose session or token is no longer valid, e.g. after signing out or a password change.
+    #   Set nil to authenticate them only when they subscribe. Default value is nil, and the default will change in activity_notification 2.8.0.
+    #   Note that NotificationApiWithDeviseChannel stops streaming when the token is changed, e.g. with change_headers_on_each_request option of Devise Token Auth.
+    #   @param [Integer, nil] action_cable_reauthentication_interval The new action_cable_reauthentication_interval
+    #   @return [Integer, nil] Interval in seconds to authenticate subscribers again.
+    attr_accessor :action_cable_reauthentication_interval
+
     # @overload mailer_templates_dir
     #   Returns custom mailer templates directory
     #   @return [String] Custom mailer templates directory.
@@ -309,6 +321,7 @@ module ActivityNotification
       @parent_channel                           = 'ActionCable::Channel::Base'
       @authorize_target_request                 = nil
       @authorize_target_subscription            = nil
+      @action_cable_reauthentication_interval   = nil
       @mailer_templates_dir                     = 'activity_notification/mailer'
       @opened_index_limit                       = 10
       @active_job_queue                         = :activity_notification

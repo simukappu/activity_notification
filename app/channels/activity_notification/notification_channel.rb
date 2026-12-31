@@ -41,6 +41,28 @@ if defined?(ActionCable)
         authorize_target_subscription!
       end
 
+      # Starts a periodic timer to authenticate the subscriber again with config.action_cable_reauthentication_interval.
+      # Called from the channels with Devise integration after subscribing.
+      # @api protected
+      # @return [void]
+      def start_reauthentication_timer
+        interval = ActivityNotification.config.action_cable_reauthentication_interval
+        return if interval.nil? || subscription_rejected? || @target.nil?
+        active_periodic_timers << start_periodic_timer(-> { reauthenticate_target! }, every: interval)
+      end
+
+      # Stops streaming when the subscriber is no longer authenticated as the target.
+      # @api protected
+      # @return [void]
+      def reauthenticate_target!
+        authenticated = begin
+          @target.authenticated_with_devise?(find_current_target(nil, reauthentication: true))
+        rescue
+          false
+        end
+        stop_all_streams unless authenticated
+      end
+
       # Authorize the subscription to the target with config.authorize_target_subscription
       # @api protected
       # @return [Response] Returns rejected when config.authorize_target_subscription returns false

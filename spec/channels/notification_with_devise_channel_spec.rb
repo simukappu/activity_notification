@@ -10,8 +10,8 @@ module ActivityNotification
         @@custom_current_target = custom_current_target
       end
 
-      def find_current_target(devise_type = nil)
-        super(devise_type)
+      def find_current_target(devise_type = nil, **options)
+        super(devise_type, **options)
       rescue NoMethodError
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
         @@custom_current_target.is_a?(devise_type.to_model_class) ? @@custom_current_target : nil
@@ -111,6 +111,58 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.article.key" => [[1], "salt"] })
       subscribe(target_params.merge(devise_type: :articles))
       expect(subscription).to be_rejected
+    end
+
+    context "with config.action_cable_reauthentication_interval" do
+      around do |example|
+        original = ActivityNotification.config.action_cable_reauthentication_interval
+        example.run
+        ActivityNotification.config.action_cable_reauthentication_interval = original
+      end
+
+      before do
+        @timers = []
+        allow_any_instance_of(described_class).to receive(:start_periodic_timer) { |_channel, callback, every:| @timers << [callback, every]; double(shutdown: nil) }
+      end
+
+      it "does not start a timer as default" do
+        ActivityNotification.config.action_cable_reauthentication_interval = nil
+        subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+        expect(@timers).to be_empty
+      end
+
+      it "keeps streaming while the session is valid" do
+        ActivityNotification.config.action_cable_reauthentication_interval = 60
+        subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+        expect(@timers.map(&:last)).to eq([60])
+        subscription.instance_exec(&@timers.first.first)
+        expect(subscription.streams).not_to be_empty
+      end
+
+      it "stops streaming when the session is no longer valid" do
+        ActivityNotification.config.action_cable_reauthentication_interval = 60
+        subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+        allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => [[test_target.user.id], "changed salt"] })
+        subscription.instance_exec(&@timers.first.first)
+        expect(subscription.streams).to be_empty
+      end
+
+      it "stops streaming when authenticating the subscriber again raises an error" do
+        ActivityNotification.config.action_cable_reauthentication_interval = 60
+        subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+        allow_any_instance_of(described_class).to receive(:find_current_target).and_raise(ActiveRecord::RecordNotFound)
+        subscription.instance_exec(&@timers.first.first)
+        expect(subscription.streams).to be_empty
+      end
+
+      it "does not check the inactivity timeout when it authenticates the subscriber again" do
+        ActivityNotification.config.action_cable_reauthentication_interval = 60
+        allow_any_instance_of(User).to receive(:timedout?).and_return(false)
+        subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
+        allow_any_instance_of(User).to receive(:timedout?).and_return(true)
+        subscription.instance_exec(&@timers.first.first)
+        expect(subscription.streams).not_to be_empty
+      end
     end
 
     context "with Devise timeoutable module" do

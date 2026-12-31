@@ -1298,7 +1298,13 @@ export default {
 
 *ActivityNotification::NotificationApiWithDeviseChannel* will confirm subscription requests from authenticated token by Devise Token Auth. If the token is invalid, the subscription request will be rejected. If the token of unauthorized user is passed, the subscription request will be also rejected.
 
-The token is checked only when the client subscribes. A subscription keeps receiving notifications after the token expires or the user signs out, until the connection is closed. Close the Action Cable connection on sign-out in your client, and disconnect the connections of a user when you revoke the tokens of the user, for example by identifying connections in your *ApplicationCable::Connection* and calling *ActionCable.server.remote_connections.where(...).disconnect*.
+The token is checked only when the client subscribes as default. A subscription keeps receiving notifications after the token expires or the user signs out, until the connection is closed. Set *config.action_cable_reauthentication_interval* to check the token again at the interval in seconds, and stop streaming when it is no longer valid:
+
+```ruby
+config.action_cable_reauthentication_interval = 300
+```
+
+It also applies to *NotificationWithDeviseChannel*, which checks the session again. Note that a subscription to *NotificationApiWithDeviseChannel* stops streaming when the token is changed, e.g. with *change_headers_on_each_request* option of Devise Token Auth, so subscribe again with the new token in your client. Closing the Action Cable connection on sign-out in your client, and disconnecting the connections of a user when you revoke the tokens of the user, e.g. with *ActionCable.server.remote_connections.where(...).disconnect*, also stop streaming immediately.
 
 This script is also implemented in [notifications index in sample single page application](/spec/rails_app/app/javascript/components/notifications/Index.vue).
 

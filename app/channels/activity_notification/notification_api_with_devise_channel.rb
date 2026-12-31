@@ -3,14 +3,16 @@ class ActivityNotification::NotificationApiWithDeviseChannel < ActivityNotificat
   if defined?(ActionCable)
     # Include PolymorphicHelpers to resolve string extentions
     include ActivityNotification::PolymorphicHelpers
+    after_subscribe :start_reauthentication_timer
 
     protected
 
       # Find current authenticated target from auth token headers with Devise Token Auth.
       # @api protected
       # @param [String] devise_type Class name of Devise resource to authenticate
+      # @param [Boolean] reauthentication Whether it authenticates the subscriber again after subscribing
       # @return [Object] Current authenticated target from auth token headers
-      def find_current_target(devise_type = nil)
+      def find_current_target(devise_type = nil, reauthentication: false)
         # Accept only String values to prevent query operators such as {"$regex": ...}
         return nil unless [params[:uid], params[:'access-token'], params[:client]].all? { |value| value.is_a?(String) }
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s

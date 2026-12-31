@@ -120,6 +120,11 @@ ActivityNotification.configure do |config|
   # The channels show a deprecation warning when it is not configured, and will reject subscriptions in activity_notification 2.8.0.
   # config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
 
+  # Configure interval in seconds to authenticate subscribers of the ActionCable channels with Devise integration again.
+  # The channels stop streaming to subscribers whose session or token is no longer valid. Set nil to authenticate them only when they subscribe.
+  # Default value is nil, and the default will change in activity_notification 2.8.0.
+  # config.action_cable_reauthentication_interval = 300
+
   # Configure notification channel prefix for ActionCable.
   config.notification_channel_prefix = 'activity_notification_channel'
 

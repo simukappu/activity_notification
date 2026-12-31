@@ -23,6 +23,7 @@ Enhancements:
 
 * Document that the Action Cable channels accept subscriptions while broadcasting is disabled, and that the controllers set the target before the callbacks of `config.parent_controller`
 * Add `config.api_group_members_limit` to limit the group members embedded in each notification of the REST API and the Action Cable API channel. The default is nil (no limit) and will change in 2.8.0. The generated initializer sets 10
+* Add `config.action_cable_reauthentication_interval` to check the session or the token of subscribers of the Action Cable channels with Devise integration again periodically, and stop streaming when it is no longer valid. The default is nil (check only when subscribing) and will change in 2.8.0
 * Add [Upcoming Changes in v2.8.0](docs/Upgrade-to-2.8.md) to prepare for the breaking changes planned in 2.8.0
 
 ## 2.7.5 / 2026-12-31
