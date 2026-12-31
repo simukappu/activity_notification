@@ -1,29 +1,32 @@
 ## 2.7.5 / Unreleased
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.4...v2.7.5)
 
+Security Fixes:
+
+* Fix `destroy_all` with Dynamoid ORM deleting notifications of all targets when a filter matches nothing, such as a blank `filtered_by_group_id` - [GHSA-4mhw-w428-m34g](https://github.com/simukappu/activity_notification/security/advisories/GHSA-4mhw-w428-m34g)
+* Fix controllers changing view prefixes shared by all requests, which let a later request render a partial from another target's view directory - [GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85)
+* Authenticate the target in controllers with `:with_devise` before loading notifications and subscriptions, so that error responses do not reveal records of other targets. Requests for another target's records now always return 403 "Unauthorized target"
+* Validate the session of `NotificationWithDeviseChannel` as Devise does, so that sessions invalidated by a password change and locked or unconfirmed users are rejected
+* Reject `NotificationApiWithDeviseChannel` subscriptions with an unknown `uid`, an invalid token or non-String credentials in the same way, so that the response does not reveal registered `uid`s
+* Make `subscribed` of notification channels private, so that clients cannot call it as an action to add stream handlers
+* Replace a backtracking regular expression for `target_type` in controllers and channels, which was slow for crafted values on Ruby versions before 3.2
+* HTML-escape the `view` of the Action Cable channel optional target when it is rendered as text with `i18n: true` or `fallback: :text`
+* Escape `&`, `<` and `>` in user-written names in the default Slack template, so that they cannot add mentions or links. Custom Slack templates need the same escaping
+* Apply `config.restrict_api_response_fields` to Action Cable API channel broadcasts, and remove `stored_*` copies of associated records from API responses when it is enabled
+* Accept only existing records of notifiable models for instance-level subscriptions created through the subscription controllers. Other values now return 422. Override `instance_subscription_allowed?(target, key)` in your notifiable model to restrict which targets can subscribe (default true)
+* Return `null` `notifiable_path` and `printable_notifiable_name` for notifications whose notifiable was deleted in API index responses, instead of failing the whole response with 500
+* Query the group owner index in `group_member_exists?` with Dynamoid ORM instead of scanning the whole notifications table on every index request
+
+Bug Fixes:
+
+* Keep explicit `false` options of `acts_as_*` methods such as `acts_as_target action_cable_allowed: false`. They were ignored and the global defaults applied, so check these options in your models
+* Make `only` and `except` options of `serializable_hash` work with Dynamoid models
+
 Enhancements:
 
 * Enable `config.restrict_api_response_fields` in the initializer created by `activity_notification:install` generator. The default value stays false for existing applications
-* Document that `NotificationChannel`, `NotificationApiChannel`, `NotificationsController` and `SubscriptionsController` do not authenticate requests without Devise integration, and that Devise Token Auth channels check tokens only when clients subscribe
-
-Security Fixes:
-
-* Fix `destroy_all` of notifications with Dynamoid ORM deleting the notifications of every target in the table when a filter option resolves to no records, such as a blank `filtered_by_group_id`. `Dynamoid::Criteria::None` no longer reads or deletes any items ([GHSA-4mhw-w428-m34g](https://github.com/simukappu/activity_notification/security/advisories/GHSA-4mhw-w428-m34g))
-* Stop changing the view prefixes shared by all requests in notification and subscription controllers. Each request added its target view path to them, so a later request could render a relative partial from the view directory of another target, even one rejected with 403, and the prefixes grew with every request ([GHSA-q9rc-qm6c-wf85](https://github.com/simukappu/activity_notification/security/advisories/GHSA-q9rc-qm6c-wf85))
-* Make `subscribed` of notification channels private as `ActionCable::Channel::Base` does. Clients could call it as a channel action, and each call added another stream handler that stayed after unsubscribing
-* Reject subscriptions to `NotificationApiWithDeviseChannel` in the same way for an unknown `uid`, an invalid token and non-String credentials. An unknown `uid` raised an error with no reply, so the response revealed whether the `uid` was registered, and query operators in `uid` could probe registered values with Mongoid
-* Reject subscriptions to `NotificationWithDeviseChannel` when finding the current signed-in target fails, instead of raising an error with no reply
-* Stop using a backtracking regular expression for `target_type` in controllers and channels, which took quadratic time for crafted values on Ruby versions before 3.2
-* Escape the plain text `view` of the Action Cable channel optional target rendered with `i18n: true` or `fallback: :text`. Clients insert the view as HTML, so interpolated notification parameters could run scripts
-* Escape `&`, `<` and `>` in notifier, notifiable and group names in the default Slack template, so that names written by users cannot add mentions or disguised links. Escape them in your custom Slack templates too
-* Keep explicit `false` options of `acts_as_target`, `acts_as_notifiable` and the other `acts_as_*` methods. They were ignored and the global defaults applied instead, so `acts_as_target action_cable_allowed: false` still published WebSocket notifications to the target when `config.action_cable_enabled` was true
-* Return `null` `notifiable_path` and `printable_notifiable_name` for a notification whose notifiable was deleted in the notification index, `open_all` and `destroy_all` API responses. One such notification made the whole response fail with 500, so other users could break the notification index API of a target by deleting notifiables
-* Apply `config.restrict_api_response_fields` to the notifications that the Action Cable API channel broadcasts, and remove the stored copies of associated records (`stored_target`, `stored_notifier` and so on) with `config.store_with_associated_records` from the REST API and the Action Cable API channel when it is enabled. Make `only` and `except` options of `serializable_hash` work with Dynamoid models
-* Query the group owner index for each notification in `Notification.group_member_exists?` with Dynamoid ORM. It scanned the whole notifications table on every notification index request, which any requester could use to exhaust read capacity
-* Authenticate the target in the controllers with `:with_devise` option right after setting the target, before loading notifications and subscriptions with request parameters. Different error responses revealed which notifications and subscriptions belonged to other targets
-* Check the authenticatable salt and `active_for_authentication?` of the signed-in resource in `NotificationWithDeviseChannel` as Devise does. A session cookie invalidated by a password change, or a locked or unconfirmed resource, could still subscribe to the notifications
-* Create instance-level subscriptions from the subscription controllers only for an existing record of a notifiable model, and add `Notifiable#instance_subscription_allowed?(target, key)` to restrict which targets can subscribe to a notifiable instance. It returns true by default, so override it when notifications of a notifiable must reach only the targets that can access it
-* Move only to same-origin URLs from API responses and encode route parameters in API paths of the sample single page application
+* Document that channels and controllers without Devise integration do not authenticate requests, and that Devise Token Auth channels check tokens only at subscription
+* Move only to same-origin URLs in the sample single page application
 
 ## 2.7.4 / 2026-11-14
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.3...v2.7.4)
