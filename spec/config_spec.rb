@@ -70,6 +70,8 @@ describe ActivityNotification::Config do
     it "configures no authorization of requests and subscriptions without Devise" do
       expect(config.authorize_target_request).to be_nil
       expect(config.authorize_target_subscription).to be_nil
+      expect(config.current_target_for_request).to be_nil
+      expect(config.current_target_for_subscription).to be_nil
     end
   end
 

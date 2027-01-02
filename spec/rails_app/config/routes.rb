@@ -8,6 +8,10 @@ Rails.application.routes.draw do
   # activity_notification routes for users
   notify_to :users, with_subscription: true
   notify_to :users, with_devise: :users, devise_default_routes: true, with_subscription: true
+  # Routes with the signed-in target as the default target without Devise integration, found by config.current_target_for_request
+  scope :current, as: :current do
+    notify_to :users, default_routes: true, with_subscription: true, routing_scope: :current
+  end
 
   # activity_notification routes for admins
   notify_to :admins, with_devise: :users, with_subscription: true

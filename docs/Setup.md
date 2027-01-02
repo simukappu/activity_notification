@@ -496,7 +496,8 @@ end
 ```
 
 Then, you can access several pages like */users/1/notifications* and manage open/unopen of notifications using *[ActivityNotification::NotificationsController](/app/controllers/activity_notification/notifications_controller.rb)*.
-If you use Devise integration and you want to configure simple default routes for authenticated users, see [Configuring simple default routes](#configuring-simple-default-routes).
+The controllers reject every request unless *config.authorize_target_request* is configured or Devise integration is used. See [Authorizing requests without Devise](Functions.md#authorizing-requests-without-devise), e.g. with the authentication generator of Rails, and [Integration with Devise](Functions.md#integration-with-devise).
+If you want to configure simple default routes for signed-in users like */notifications*, see [Using the signed-in target as the default target](Functions.md#using-the-signed-in-target-as-the-default-target) or, with Devise integration, [Configuring simple default routes](Functions.md#configuring-simple-default-routes).
 
 #### Routes with namespaced model
 

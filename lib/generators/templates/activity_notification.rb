@@ -112,12 +112,24 @@ ActivityNotification.configure do |config|
   # Configure how the controllers without Devise integration authorize requests to targets.
   # The proc is called with the controller and the target, and the request is rejected with HTTP 403 unless it returns true.
   # The controllers reject every request when it is not configured. Use the :with_devise routing option instead to authenticate targets with Devise.
-  # config.authorize_target_request = ->(controller, target) { controller.current_user == target }
+  # For example, with the authentication generator of Rails (bin/rails generate authentication):
+  # config.authorize_target_request = ->(controller, target) { Current.user.present? && Current.user == target }
+
+  # Configure how the controllers without Devise integration find the signed-in target for requests without target_id parameters,
+  # such as with the :default_routes routing option. The proc is called with the controller and the target class, and returns the signed-in target or nil.
+  # The requests are still authorized with config.authorize_target_request.
+  # config.current_target_for_request = ->(controller, target_class) { Current.user }
 
   # Configure how the Action Cable channels without Devise integration authorize subscriptions to targets.
   # The proc is called with the channel and the target, and the subscription is rejected unless it returns true.
   # The channels reject every subscription when it is not configured. Use action_cable_with_devise option instead to authenticate targets with Devise.
+  # For example, with ApplicationCable::Connection identified by current_user, as the authentication generator of Rails creates:
   # config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
+
+  # Configure how the Action Cable channels without Devise integration find the signed-in target for subscriptions without target_id parameters.
+  # The proc is called with the channel and the target class, and returns the signed-in target or nil.
+  # The subscriptions are still authorized with config.authorize_target_subscription.
+  # config.current_target_for_subscription = ->(channel, target_class) { channel.connection.current_user }
 
   # Configure interval in seconds to authenticate subscribers of the ActionCable channels with Devise integration again.
   # The channels stop streaming to subscribers whose session or token is no longer valid. Set nil to authenticate them only when they subscribe.

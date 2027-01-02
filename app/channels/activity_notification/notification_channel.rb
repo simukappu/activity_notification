@@ -19,6 +19,7 @@ if defined?(ActionCable)
     protected
 
       # Sets @target instance variable from request parameters.
+      # When the subscription has no target_id parameters, it sets the signed-in target found by config.current_target_for_subscription.
       # @api protected
       # @return [Object] Target instance (Reject subscription when request parameters are not enough)
       def set_target
@@ -26,13 +27,23 @@ if defined?(ActionCable)
         target_class = target_type.to_s.to_model_class
         # Do not query models that are not configured as targets
         reject and return unless target_class.respond_to?(:available_as_target?) && target_class.available_as_target?
-        @target = params[:target_id].present? ?
-          target_class.find_by!(id: params[:target_id]) :
-          target_class.find_by!(id: params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"])
+        target_id = params[:target_id].presence || params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"].presence
+        @target = target_id.nil? ? find_current_target_for_subscription(target_class) : target_class.find_by!(id: target_id)
+        reject and return if @target.nil?
         # Reject subscriptions for targets that do not allow Action Cable broadcasting, since nothing is broadcasted to them
         reject and return unless @target.notification_action_cable_allowed?
         rescue
         reject
+      end
+
+      # Finds the signed-in target with config.current_target_for_subscription.
+      # @api protected
+      # @param [Class] target_class Target class of the subscription
+      # @return [Object, nil] Signed-in target, or nil when it is not configured or not found
+      def find_current_target_for_subscription(target_class)
+        resolver = ActivityNotification.config.current_target_for_subscription
+        current_target = resolver.call(self, target_class) if resolver.present?
+        current_target if current_target.is_a?(target_class)
       end
 
       # Allow the target to subscribe notification channel if notification_action_cable_with_devise? returns false

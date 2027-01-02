@@ -65,6 +65,8 @@ module ActionDispatch::Routing
     #
     # When you use with_devise option and you want to make simple default routes as follows, you can use devise_default_routes option:
     #   notify_to :users, with_devise: :users, devise_default_routes: true
+    # Without Devise integration, default_routes option creates the same routes, and the controllers find the signed-in target with config.current_target_for_request:
+    #   notify_to :users, default_routes: true
     # These with_devise and devise_default_routes options create the needed routes associated with authenticated devise resource as the default target
     #   # Notification with default devise routes
     #     user_notifications          GET    /notifications(.:format)
@@ -137,6 +139,7 @@ module ActionDispatch::Routing
     #   @option options [String]       :routing_scope         (nil)            Routing scope for notification routes
     #   @option options [Symbol]       :with_devise           (false)          Devise resources name for devise integration. Devise integration will be enabled by this option.
     #   @option options [Boolean]      :devise_default_routes (false)          Whether you will create routes as device default routes associated with authenticated devise resource as the default target
+    #   @option options [Boolean]      :default_routes        (false)          Whether you will create routes without target_id associated with the signed-in target as the default target. Same as :devise_default_routes, and it also works without Devise integration
     #   @option options [Boolean]      :api_mode              (false)          Whether you will use activity_notification controllers as REST API mode
     #   @option options [Hash|Boolean] :with_subscription     (false)          Subscription path options to define subscription management paths with notification paths. Calls subscribed_by routing when truthy value is passed as this option.
     #   @option options [String]       :model                 (:notifications) Model name of notifications
@@ -151,7 +154,7 @@ module ActionDispatch::Routing
       resources.each do |target|
         options[:defaults] = { target_type: target.to_s }.merge(options[:devise_defaults])
         resources_options = options.select { |key, _| [:api_mode, :with_devise, :devise_default_routes, :with_subscription, :subscription_option, :model, :devise_defaults].exclude? key }
-        if options[:with_devise].present? && options[:devise_default_routes].present?
+        if options[:devise_default_routes].present?
           create_notification_routes options, resources_options
         else
           self.resources target, only: [] do
@@ -333,6 +336,7 @@ module ActionDispatch::Routing
     #   @option options [String]       :routing_scope         (nil)            Routing scope for subscription routes
     #   @option options [Symbol]       :with_devise           (false)          Devise resources name for devise integration. Devise integration will be enabled by this option.
     #   @option options [Boolean]      :devise_default_routes (false)          Whether you will create routes as device default routes associated with authenticated devise resource as the default target
+    #   @option options [Boolean]      :default_routes        (false)          Whether you will create routes without target_id associated with the signed-in target as the default target. Same as :devise_default_routes, and it also works without Devise integration
     #   @option options [Boolean]      :api_mode              (false)          Whether you will use activity_notification controllers as REST API mode
     #   @option options [String]       :model                 (:subscriptions) Model name of subscriptions
     #   @option options [String]       :controller            ("activity_notification/subscriptions" | activity_notification/subscriptions_with_devise") :controller option as resources routing
@@ -346,7 +350,7 @@ module ActionDispatch::Routing
       resources.each do |target|
         options[:defaults] = { target_type: target.to_s }.merge(options[:devise_defaults])
         resources_options = options.select { |key, _| [:api_mode, :with_devise, :devise_default_routes, :model, :devise_defaults].exclude? key }
-        if options[:with_devise].present? && options[:devise_default_routes].present?
+        if options[:devise_default_routes].present?
           create_subscription_routes options, resources_options
         else
           self.resources target, only: [] do
@@ -384,6 +388,9 @@ module ActionDispatch::Routing
         # Check resources if it includes target module
         resources_name = resource.to_s.pluralize.underscore
         options[:model] ||= resources_name.to_sym
+        # :default_routes option is the same as :devise_default_routes option, and it also works without Devise integration
+        default_routes = options.delete(:default_routes)
+        options[:devise_default_routes] ||= default_routes
         controller_name = "activity_notification/#{resources_name}"
         controller_name.concat("_api") if options[:api_mode]
         if options[:with_devise].present?
@@ -394,7 +401,7 @@ module ActionDispatch::Routing
           options[:devise_defaults] = options[:devise_defaults].merge(options.slice(:devise_default_routes))
         else
           options[:controller] ||= controller_name
-          options[:devise_defaults] = {}
+          options[:devise_defaults] = options.slice(:devise_default_routes).select { |_, value| value.present? }
         end
         (options[:except] ||= []).concat(except_actions)
         if options[:with_subscription].present?

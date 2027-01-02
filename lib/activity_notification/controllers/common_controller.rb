@@ -29,6 +29,7 @@ module ActivityNotification
     protected
 
       # Sets @target instance variable from request parameters.
+      # When the request has no target_id parameters, it sets the signed-in target found by config.current_target_for_request.
       # @api protected
       # @raise [ActivityNotification::ConfigError] When a route with the :with_devise option reaches a controller without Devise authentication
       # @return [Object] Target instance (Returns HTTP 400 when request parameters are invalid)
@@ -36,9 +37,16 @@ module ActivityNotification
         reject_devise_route_without_devise_authentication
         if (target_type = params[:target_type]).present?
           target_class = target_type.to_model_class
-          @target = params[:target_id].present? ?
-            target_class.find_by!(id: params[:target_id]) :
-            target_class.find_by!(id: params["#{target_type.to_resource_name.rpartition('/').last}_id"])
+          target_id = params[:target_id].presence || params["#{target_type.to_resource_name.rpartition('/').last}_id"].presence
+          if target_id.nil? && (resolver = ActivityNotification.config.current_target_for_request).present?
+            @target = resolver.call(self, target_class)
+            unless @target.is_a?(target_class)
+              @target = nil
+              render status: 403, json: error_response(code: 403, message: "Unauthenticated as default target")
+            end
+          else
+            @target = target_class.find_by!(id: target_id)
+          end
         else
           render status: 400, json: error_response(code: 400, message: "Invalid parameter", type: "Parameter is missing or the value is empty: target_type")
         end

@@ -45,6 +45,16 @@ The Action Cable channels reject subscriptions for targets that do not allow Act
 
 If you use *change_headers_on_each_request* option of Devise Token Auth, make your client subscribe again with the new token, or set nil to check the token only when subscribing as in v2.7.x.
 
+### Action Cable channels with Devise integration
+
+*NotificationWithDeviseChannel* authenticates subscribers with Warden of the Action Cable connection, as *current_user* of Devise does for each request, instead of decoding the session cookie. It now works with any session store, such as Active Record or cache store, and the callbacks of Warden, Devise and its extensions, such as *:timeoutable*, two-factor authentication and session limits, also apply to the subscriptions.
+
+Warden is available on the connection when the Action Cable server is mounted in your Rails application, as Rails does by default. If you run a standalone Action Cable server, the channel rejects every subscription, since the server does not run Warden middleware. Identify users in your *ApplicationCable::Connection* and use *NotificationChannel* with *config.authorize_target_subscription* instead. See [Subscribing notifications from channels](Functions.md#subscribing-notifications-from-channels).
+
+### Routing option devise_default_routes without Devise integration
+
+*notify_to* and *subscribed_by* with *devise_default_routes: true* and without *:with_devise* option create routes without *target_id*, such as */notifications*, as the new *:default_routes* option does. The option was ignored without *:with_devise* option in v2.7.x. Remove it if you want the routes with *target_id*.
+
 ### Instance-level subscriptions from the subscription controllers
 
 *Notifiable#instance_subscription_allowed?* returns false by default, so the subscription controllers reject instance-level subscriptions with HTTP 422. Define it in your notifiable models that accept instance-level subscriptions:
@@ -74,3 +84,26 @@ The following settings raise *ActivityNotification::ConfigError*:
 
 * *config.enabled = false*. The option has no effect. Remove it from your initializer.
 * *config.composite_key_delimiter* that can occur in class names, such as ':', with Dynamoid ORM. Use a delimiter such as '#' (default). Stored keys with such a delimiter need to be rewritten.
+
+## New features
+
+You configure these features only when you use them.
+
+### Authentication without Devise
+
+The controllers and channels without Devise integration work with other authentication, such as the [authentication generator of Rails](https://guides.rubyonrails.org/security.html#authentication). *config.current_target_for_request*, *config.current_target_for_subscription* and *:default_routes* routing option use the signed-in target as the default target, like */notifications* instead of */users/1/notifications*:
+
+```ruby
+# config/initializers/activity_notification.rb
+config.authorize_target_request        = ->(controller, target) { Current.user.present? && Current.user == target }
+config.current_target_for_request      = ->(controller, target_class) { Current.user }
+config.authorize_target_subscription   = ->(channel, target) { channel.connection.current_user == target }
+config.current_target_for_subscription = ->(channel, target_class) { channel.connection.current_user }
+```
+
+```ruby
+# config/routes.rb
+notify_to :users, default_routes: true, with_subscription: true
+```
+
+See [Authorizing requests without Devise](Functions.md#authorizing-requests-without-devise) and [Subscribing notifications from channels](Functions.md#subscribing-notifications-from-channels).

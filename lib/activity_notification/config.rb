@@ -168,6 +168,34 @@ module ActivityNotification
     #   @return [Proc, nil] Proc to authorize subscriptions to the Action Cable channels without Devise integration.
     attr_accessor :authorize_target_subscription
 
+    # @overload current_target_for_request
+    #   Returns proc to find the signed-in target for requests to the controllers without Devise integration
+    #   @return [Proc, nil] Proc to find the signed-in target for requests to the controllers without Devise integration.
+    # @overload current_target_for_request=(value)
+    #   Sets proc to find the signed-in target for requests to the controllers without Devise integration.
+    #   The proc is called with the controller instance and the target class when the request has no target_id parameters,
+    #   such as with the :default_routes routing option, and it returns the signed-in target or nil.
+    #   The controllers authorize the request with authorize_target_request also for the target.
+    #   @example Use the user signed in with the authentication generator of Rails
+    #     config.current_target_for_request = ->(controller, target_class) { Current.user }
+    #   @param [Proc, nil] current_target_for_request The new current_target_for_request
+    #   @return [Proc, nil] Proc to find the signed-in target for requests to the controllers without Devise integration.
+    attr_accessor :current_target_for_request
+
+    # @overload current_target_for_subscription
+    #   Returns proc to find the signed-in target for subscriptions to the Action Cable channels without Devise integration
+    #   @return [Proc, nil] Proc to find the signed-in target for subscriptions to the Action Cable channels without Devise integration.
+    # @overload current_target_for_subscription=(value)
+    #   Sets proc to find the signed-in target for subscriptions to the Action Cable channels without Devise integration.
+    #   The proc is called with the channel instance and the target class when the subscription has no target_id parameters,
+    #   and it returns the signed-in target or nil.
+    #   The channels authorize the subscription with authorize_target_subscription also for the target.
+    #   @example Use the user identified by the connection
+    #     config.current_target_for_subscription = ->(channel, target_class) { channel.connection.current_user }
+    #   @param [Proc, nil] current_target_for_subscription The new current_target_for_subscription
+    #   @return [Proc, nil] Proc to find the signed-in target for subscriptions to the Action Cable channels without Devise integration.
+    attr_accessor :current_target_for_subscription
+
     # @overload action_cable_reauthentication_interval
     #   Returns interval in seconds to authenticate subscribers of the Action Cable channels with Devise integration again
     #   @return [Integer, nil] Interval in seconds to authenticate subscribers again.
@@ -321,6 +349,8 @@ module ActivityNotification
       @parent_channel                           = 'ActionCable::Channel::Base'
       @authorize_target_request                 = nil
       @authorize_target_subscription            = nil
+      @current_target_for_request               = nil
+      @current_target_for_subscription          = nil
       @action_cable_reauthentication_interval   = 300
       @mailer_templates_dir                     = 'activity_notification/mailer'
       @opened_index_limit                       = 10

@@ -683,7 +683,7 @@ end
 
 Then, you can access *users/1/subscriptions* and use *[ActivityNotification::SubscriptionsController](/app/controllers/activity_notification/subscriptions_controller.rb)* or *[ActivityNotification::SubscriptionsWithDeviseController](/app/controllers/activity_notification/subscriptions_with_devise_controller.rb)* to manage the subscriptions.
 
-*ActivityNotification::SubscriptionsController* does not check that the requester is the target in the URL, as *ActivityNotification::NotificationsController* does not. Anyone who can reach the routes can read and change the subscriptions of any target. Use the *:with_devise* option, or configure *config.authorize_target_request* (see [Authorizing requests without Devise](#authorizing-requests-without-devise)), so that only the target itself can manage its subscriptions.
+*ActivityNotification::SubscriptionsController* rejects every request unless *config.authorize_target_request* is configured, as *ActivityNotification::NotificationsController* does. Use the *:with_devise* option, or configure *config.authorize_target_request* (see [Authorizing requests without Devise](#authorizing-requests-without-devise)), so that only the target itself can manage its subscriptions.
 
 If you would like to customize subscription controllers or views, you can use generators like notifications:
 
@@ -742,14 +742,37 @@ You can see [sample single page application](/spec/rails_app/app/javascript/) us
 
 #### Authorizing requests without Devise
 
-The controllers without Devise integration (*NotificationsController*, *SubscriptionsController* and their API controllers) call *config.authorize_target_request* with the controller and the target of the request, and return HTTP 403 unless it returns true. Configure it when you do not use the *:with_devise* option, for example:
+The controllers without Devise integration (*NotificationsController*, *SubscriptionsController* and their API controllers) call *config.authorize_target_request* with the controller and the target of the request, and return HTTP 403 unless it returns true. Configure it when you do not use the *:with_devise* option.
+
+With the [authentication generator of Rails](https://guides.rubyonrails.org/security.html#authentication) (*bin/rails generate authentication*), the signed-in user is *Current.user*. The controllers inherit *config.parent_controller* (default *ApplicationController*), so *require_authentication* of the generated *Authentication* concern runs before them:
 
 ```ruby
 # config/initializers/activity_notification.rb
-config.authorize_target_request = ->(controller, target) { controller.current_user == target }
+config.authorize_target_request = ->(controller, target) { Current.user.present? && Current.user == target }
 ```
 
+With other authentication, compare the target with the signed-in user of your application in the same way, e.g. *->(controller, target) { controller.current_user == target }*.
+
 The controllers reject every request when it is not configured. If your application already authorizes these requests in another way, such as in *config.parent_controller*, configure it to return true explicitly, e.g. *->(controller, target) { true }*. The controllers set the target after the callbacks of *config.parent_controller*, so those callbacks run before the target is loaded and cannot read *@target*.
+
+##### Using the signed-in target as the default target
+
+Configure *config.current_target_for_request* and **:default_routes** routing option to create routes like */notifications* instead of */users/1/notifications* without Devise integration:
+
+```ruby
+# config/initializers/activity_notification.rb
+config.authorize_target_request   = ->(controller, target) { Current.user.present? && Current.user == target }
+config.current_target_for_request = ->(controller, target_class) { Current.user }
+```
+
+```ruby
+# config/routes.rb
+Rails.application.routes.draw do
+  notify_to :users, default_routes: true, with_subscription: true
+end
+```
+
+*config.current_target_for_request* is called with the controller and the target class when the request has no target_id parameters. It returns the signed-in target, or nil when no target is signed in. The controllers return HTTP 403 when it does not return an instance of the target class, and authorize the request with *config.authorize_target_request* also for the signed-in target. Return the target associated with the signed-in user for other target classes, e.g. *->(controller, target_class) { target_class == Admin ? Current.user&.admin : Current.user }*. Use **:routing_scope** option with scope for multiple target types, as [simple default routes with Devise](#configuring-simple-default-routes).
 
 #### Securing the REST API
 
@@ -1048,11 +1071,64 @@ Then, *activity_notification* will broadcast configured notifications to target 
 
 These channels do not authenticate subscribers by themselves, and reject every subscription unless *config.authorize_target_subscription* is configured. Authenticate subscribers with [Devise integration](#subscribing-notifications-with-devise-authentication) by *config.action_cable_with_devise* or *action_cable_with_devise* option of *acts_as_target*, or authorize them with *config.authorize_target_subscription*. Rejecting unauthenticated connections in your *ApplicationCable::Connection* is not enough, since an authenticated user could still subscribe to the notifications of other targets.
 
-*config.authorize_target_subscription* is called with the channel and the target, and the subscription is rejected unless it returns true. For example, with a connection identified by *current_user*:
+*config.authorize_target_subscription* is called with the channel and the target, and the subscription is rejected unless it returns true. The recommended way is to identify the signed-in user in your *ApplicationCable::Connection*, and to authorize subscriptions with the identifier. The [authentication generator of Rails](https://guides.rubyonrails.org/security.html#authentication) creates a connection identified by *current_user*:
+
+```ruby
+# app/channels/application_cable/connection.rb (created by bin/rails generate authentication)
+module ApplicationCable
+  class Connection < ActionCable::Connection::Base
+    identified_by :current_user
+
+    def connect
+      set_current_user || reject_unauthorized_connection
+    end
+
+    private
+      def set_current_user
+        if session = Session.find_by(id: cookies.signed[:session_id])
+          self.current_user = session.user
+        end
+      end
+  end
+end
+```
+
+With Devise, identify the user with Warden of the connection, so that the callbacks of Devise and its extensions also apply to the connection:
+
+```ruby
+# app/channels/application_cable/connection.rb
+module ApplicationCable
+  class Connection < ActionCable::Connection::Base
+    identified_by :current_user
+
+    def connect
+      self.current_user = env['warden'].user(:user) || reject_unauthorized_connection
+    end
+  end
+end
+```
+
+Then, authorize subscriptions with the identifier:
 
 ```ruby
 # config/initializers/activity_notification.rb
 config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
+```
+
+You can also configure *config.current_target_for_subscription* to subscribe to the notifications of the signed-in target without *target_id* parameter. It is called with the channel and the target class when the subscription has no target_id parameters, and the subscription is rejected when it does not return an instance of the target class. The subscription is also authorized with *config.authorize_target_subscription*:
+
+```ruby
+# config/initializers/activity_notification.rb
+config.current_target_for_subscription = ->(channel, target_class) { channel.connection.current_user }
+```
+
+```js
+App.activity_notification = App.cable.subscriptions.create(
+  { channel: "ActivityNotification::NotificationChannel", target_type: "users" },
+  {
+    // ...
+  }
+);
 ```
 
 The channels also reject subscriptions for targets that do not allow Action Cable broadcasting by *config.action_cable_enabled*, *config.action_cable_api_enabled* or *action_cable_allowed* option of *acts_as_target*. If you do not use the channels at all, you can also reject their subscriptions with a parent channel configured by *config.parent_channel*, for example:
@@ -1202,7 +1278,9 @@ App.activity_notification = App.cable.subscriptions.create(
 );
 ```
 
-*ActivityNotification::NotificationWithDeviseChannel* will confirm subscription requests from authenticated cookies by Devise. If the user has not signed in, the subscription request will be rejected. If the user has signed in as unauthorized user, the subscription request will be also rejected.
+*ActivityNotification::NotificationWithDeviseChannel* authenticates subscribers with Warden of the Action Cable connection, as *current_user* of Devise does for each request. If the user has not signed in, the subscription request will be rejected. If the user has signed in as unauthorized user, the subscription request will be also rejected. It works with any session store, and the callbacks of Warden, Devise and its extensions, such as *:timeoutable*, two-factor authentication and session limits, also apply to the subscriptions.
+
+Warden is available on the connection when the Action Cable server is mounted in your Rails application, as Rails does by default. A standalone Action Cable server does not run Warden middleware, and *ActivityNotification::NotificationWithDeviseChannel* rejects every subscription there. Identify users in your *ApplicationCable::Connection* and authorize subscriptions with *config.authorize_target_subscription* instead (see [Subscribing notifications from channels](#subscribing-notifications-from-channels)).
 
 In addition, you can use `Target#notification_action_cable_channel_class_name` method to select channel class depending on your *action_cable_with_devise* configuration for the target.
 

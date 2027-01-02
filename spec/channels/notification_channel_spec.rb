@@ -15,6 +15,56 @@ describe ActivityNotification::NotificationChannel, type: :channel do
     ActivityNotification.config.authorize_target_subscription = original
   end
 
+  context "with config.current_target_for_subscription" do
+    around do |example|
+      original_resolver = ActivityNotification.config.current_target_for_subscription
+      original_with_devise = User._notification_action_cable_with_devise
+      User._notification_action_cable_with_devise = false
+      example.run
+      ActivityNotification.config.current_target_for_subscription = original_resolver
+      User._notification_action_cable_with_devise = original_with_devise
+    end
+
+    it "subscribes for the signed-in target when the subscription has no target_id parameters" do
+      ActivityNotification.config.current_target_for_subscription = ->(channel, target_class) { channel.is_a?(described_class) && target_class == User ? test_target : nil }
+      subscribe(target_type: target_type)
+      expect(subscription).to be_confirmed
+      expect(subscription).to have_stream_from("#{ActivityNotification.config.notification_channel_prefix}_#{test_target.to_class_name}#{ActivityNotification.config.composite_key_delimiter}#{test_target.id}")
+    end
+
+    it "authorizes the subscription for the signed-in target with config.authorize_target_subscription" do
+      ActivityNotification.config.current_target_for_subscription = ->(channel, target_class) { test_target }
+      allow(ActivityNotification.config).to receive(:authorize_target_subscription).and_return(->(channel, target) { false })
+      subscribe(target_type: target_type)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription when it does not find the signed-in target" do
+      ActivityNotification.config.current_target_for_subscription = ->(channel, target_class) { nil }
+      subscribe(target_type: target_type)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription when it returns an instance of another class" do
+      ActivityNotification.config.current_target_for_subscription = ->(channel, target_class) { create(:admin) }
+      subscribe(target_type: target_type)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription without target_id parameters when it is not configured" do
+      ActivityNotification.config.current_target_for_subscription = nil
+      subscribe(target_type: target_type)
+      expect(subscription).to be_rejected
+    end
+
+    it "does not use it when the subscription has target_id parameters" do
+      other_target = create(:user)
+      ActivityNotification.config.current_target_for_subscription = ->(channel, target_class) { other_target }
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).to have_stream_from("#{ActivityNotification.config.notification_channel_prefix}_#{test_target.to_class_name}#{ActivityNotification.config.composite_key_delimiter}#{test_target.id}")
+    end
+  end
+
   context "with config.authorize_target_subscription" do
     around do |example|
       original_authorizer = ActivityNotification.config.authorize_target_subscription

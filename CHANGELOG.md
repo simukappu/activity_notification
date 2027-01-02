@@ -1,6 +1,11 @@
 ## 2.8.0 / Unreleased
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.6...v2.8.0)
 
+Enhancements:
+
+* Add `config.current_target_for_request`, `config.current_target_for_subscription` and the `:default_routes` routing option to use the signed-in target as the default target without Devise integration, such as with the authentication generator of Rails
+* Document the authentication generator of Rails and the identifiers of Action Cable connections for the controllers and channels without Devise integration
+
 Bug Fixes:
 
 * Return `id` of Mongoid models serialized with `only: [:id]`, such as group members embedded in API responses with `config.restrict_api_response_fields`
@@ -18,6 +23,8 @@ Breaking Changes:
 * Reject Action Cable channel subscriptions for targets that do not allow Action Cable broadcasting
 * Change defaults of `config.restrict_api_response_fields` to true, `config.api_group_members_limit` to 10 and `config.action_cable_reauthentication_interval` to 300
 * Reject instance-level subscriptions from the subscription controllers unless the notifiable defines `instance_subscription_allowed?`, which returns false by default
+* Authenticate subscribers of `NotificationWithDeviseChannel` with Warden of the Action Cable connection instead of decoding the session cookie, so that it works with any session store and runs the callbacks of Warden and Devise extensions. It rejects subscriptions when Warden is not available, such as on a standalone Action Cable server
+* Create routes without target_id from the `:devise_default_routes` routing option also without the `:with_devise` option
 * Raise `ActivityNotification::ConfigError` for `config.enabled = false` and for `config.composite_key_delimiter` that can occur in class names with Dynamoid ORM
 
 ## 2.7.6 / 2027-01-01

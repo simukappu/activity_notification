@@ -31,7 +31,7 @@
 * Subscription management (subscribing and unsubscribing for each target and notification type)
 * Instance-level subscriptions (subscribing to notifications from a specific notifiable instance)
 * REST API backend and [OpenAPI Specification](https://github.com/OAI/OpenAPI-Specification)
-* Integration with [Devise](https://github.com/plataformatec/devise) authentication
+* Integration with the [authentication generator of Rails](https://guides.rubyonrails.org/security.html#authentication), [Devise](https://github.com/heartcombo/devise) and other authentication
 * Activity notifications stream integrated into cloud computing using [Amazon DynamoDB Streams](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html)
 * Optional notification targets (Configurable optional notification targets like [Amazon SNS](https://aws.amazon.com/sns), [Slack](https://slack.com), SMS and so on)
 
@@ -115,6 +115,7 @@ You can see sample single page application using [Vue.js](https://vuejs.org) as 
     - [Customizing subscriptions](/docs/Functions.md#customizing-subscriptions)
   - [REST API backend](/docs/Functions.md#rest-api-backend)
     - [Configuring REST API backend](/docs/Functions.md#configuring-rest-api-backend)
+    - [Authorizing requests without Devise](/docs/Functions.md#authorizing-requests-without-devise)
     - [API reference as OpenAPI Specification](/docs/Functions.md#api-reference-as-openapi-specification)
   - [Integration with Devise](/docs/Functions.md#integration-with-devise)
     - [Configuring integration with Devise authentication](/docs/Functions.md#configuring-integration-with-devise-authentication)
