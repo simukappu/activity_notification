@@ -437,7 +437,7 @@ Cascading notifications automatically send notifications through different chann
 3. ⏱️ Wait 10 more minutes → Still unread? Send Email
 4. ⏱️ Wait 30 more minutes → Still unread? Send SMS
 
-If the user reads the notification at any point, the cascade stops automatically.
+If the user reads the notification at any point, the cascade stops automatically. You can also stop the cascade by the state of the notifiable, see [Stop conditions](#stop-conditions).
 
 #### Basic usage
 
@@ -516,6 +516,39 @@ comment.notifications.each do |notification|
   notification.cascade_notify(cascade_config)
 end
 ```
+
+#### Stop conditions
+
+By default, a cascade stops when the notification is opened. For notifications that ask the target to act, such as approval requests, opening the notification does not mean the request is resolved. Use `stop_if` to stop the cascade by the state of the notifiable, and `stop_on_open: false` to continue the cascade after the notification is opened.
+
+```ruby
+class Approval < ActiveRecord::Base
+  acts_as_notifiable :users, targets: ->(approval, key) { [approval.approver] }
+
+  def resolved?
+    approved? || rejected?
+  end
+end
+
+notification.cascade_notify(
+  [
+    { delay: 30.minutes, target: :slack },
+    { delay: 2.hours,    target: :email }
+  ],
+  stop_if: :resolved?,
+  stop_on_open: false
+)
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `stop_if` | Symbol/String | `nil` | Name of a public method of the notifiable. The cascade stops when the method returns a truthy value |
+| `stop_on_open` | Boolean | `true` | Whether the cascade stops when the notification is opened |
+
+- The cascade checks the conditions before each step, including the first step sent with `trigger_first_immediately: true`. Each job loads the notification and the notifiable again, so the conditions see their latest state
+- `cascade_notify` returns `false` without scheduling any step if the conditions already hold
+- The cascade also stops when the notifiable no longer exists
+- `stop_if` accepts only a method name, not a Proc, because the conditions are passed to background jobs. `cascade_notify` raises `ArgumentError` if the notifiable does not respond to the method
 
 #### Prerequisites
 

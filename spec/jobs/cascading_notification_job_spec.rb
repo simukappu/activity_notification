@@ -83,6 +83,61 @@ describe ActivityNotification::CascadingNotificationJob, type: :job do
       end
     end
 
+    context "with stop conditions" do
+      let(:cascade_config) { [{ delay: 10.minutes, target: :slack }, { delay: 10.minutes, target: :email }] }
+
+      before do
+        allow_any_instance_of(ActivityNotification::Notification).to receive(:optional_target_subscribed?).and_return(true)
+        @mock_optional_target = double('OptionalTarget')
+        allow(@mock_optional_target).to receive(:to_optional_target_name).and_return(:slack)
+        allow(@mock_optional_target).to receive(:notify).and_return(true)
+        allow_any_instance_of(Comment).to receive(:optional_targets).and_return([@mock_optional_target])
+      end
+
+      it "stops without triggering the target when :stop_if method of the notifiable returns true" do
+        allow_any_instance_of(Comment).to receive(:resolved?).and_return(true)
+        expect(@mock_optional_target).not_to receive(:notify)
+        expect {
+          expect(described_class.new.perform(@notification.id, cascade_config, 0, { stop_if: "resolved?" })).to be_nil
+        }.not_to have_enqueued_job(described_class)
+      end
+
+      it "triggers the target and passes the stop conditions to the next step when :stop_if method returns false" do
+        allow_any_instance_of(Comment).to receive(:resolved?).and_return(false)
+        expect {
+          expect(described_class.new.perform(@notification.id, cascade_config, 0, { stop_if: "resolved?" })).to eq({ slack: :success })
+        }.to have_enqueued_job(described_class).with(@notification.id, cascade_config, 1, { stop_if: "resolved?" })
+      end
+
+      it "checks :stop_if method with the latest state of the notifiable" do
+        resolved = false
+        allow_any_instance_of(Comment).to receive(:resolved?) { resolved }
+        expect(described_class.new.perform(@notification.id, cascade_config, 0, { stop_if: "resolved?" })).to eq({ slack: :success })
+        resolved = true
+        expect(described_class.new.perform(@notification.id, cascade_config, 1, { stop_if: "resolved?" })).to be_nil
+      end
+
+      it "continues for an opened notification with stop_on_open: false" do
+        @notification.open!
+        expect(described_class.new.perform(@notification.id, cascade_config, 0, { stop_on_open: false })).to eq({ slack: :success })
+      end
+
+      it "accepts the stop conditions with string keys" do
+        @notification.open!
+        expect(described_class.new.perform(@notification.id, cascade_config, 0, { "stop_on_open" => false })).to eq({ slack: :success })
+      end
+
+      it "stops when the notifiable no longer exists" do
+        allow_any_instance_of(ActivityNotification::Notification).to receive(:notifiable).and_return(nil)
+        expect(described_class.new.perform(@notification.id, cascade_config, 0)).to be_nil
+      end
+
+      it "keeps the stop conditions through job serialization" do
+        arguments = ActiveJob::Arguments.deserialize(ActiveJob::Arguments.serialize([@notification.id, cascade_config, 0, { stop_if: "resolved?", stop_on_open: false }]))
+        expect(arguments.last).to eq({ stop_if: "resolved?", stop_on_open: false })
+      end
+    end
+
     context "with optional target handling" do
       before do
         allow_any_instance_of(ActivityNotification::Notification).to receive(:optional_target_subscribed?).and_return(true)
