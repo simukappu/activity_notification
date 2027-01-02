@@ -87,6 +87,10 @@ module Mongoid
     # @param [Hash] options Options parameter
     # @return [Hash] Hash representing the model
     def as_json(options = {})
+      # Serialize _id to return id with only option, since Mongoid stores id as _id
+      if options.is_a?(Hash) && options[:only] && Array(options[:only]).map(&:to_s).include?("id")
+        options = options.merge(only: Array(options[:only]) + [:_id])
+      end
       json = super(options)
       json["id"] = json["_id"].to_s.start_with?("{\"$oid\"=>") ? self.id.to_s : json["_id"].to_s
       if options.has_key?(:include)
