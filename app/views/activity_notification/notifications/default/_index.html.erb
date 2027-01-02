@@ -118,17 +118,21 @@
 </style>
 
 <script>
-  $(document).click(function(e){
-      if( !$(e.target).is(".notification_list_cover") && !$(e.target).is(".notification_wrapper a") ){
-        if($(".notification_wrapper").hasClass("open") && !$(".notification_wrapper").hasClass("opened")){
-          $(".notification_wrapper").addClass("opened");
-        }else if($(".notification_wrapper").hasClass("opened")){
-          $(".notification_wrapper").removeClass("open").removeClass("opened");
+  document.addEventListener("click", function (e) {
+    if (!e.target.matches(".notification_list_cover") && !e.target.matches(".notification_wrapper a")) {
+      document.querySelectorAll(".notification_wrapper").forEach(function (wrapper) {
+        if (wrapper.classList.contains("open") && !wrapper.classList.contains("opened")) {
+          wrapper.classList.add("opened");
+        } else if (wrapper.classList.contains("opened")) {
+          wrapper.classList.remove("open", "opened");
         }
-      }
+      });
+    }
   });
 
-  $(".dropdown_notification").click(function(){
-    $(this).parent().toggleClass("open");
+  document.querySelectorAll(".dropdown_notification").forEach(function (dropdown) {
+    dropdown.addEventListener("click", function () {
+      this.parentElement.classList.toggle("open");
+    });
   });
 </script>

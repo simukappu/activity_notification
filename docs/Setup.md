@@ -747,11 +747,10 @@ If a view file does not exist then *ActionView::MisingTemplate* will be raised. 
 <%= render_notification(@notification, fallback: :text) %>
 ```
 
-Finally, default views of *activity_notification* depends on jQuery and you have to add requirements to *application.js* in your apps:
+Finally, default views of *activity_notification* use links with *remote: true* and *method: :put*, and JavaScript responses to update the page. They do not depend on jQuery. Load Rails UJS in your apps, for example with *rails-ujs* of Action View in *application.js*:
 
 ```app/assets/javascripts/application.js
-//= require jquery
-//= require jquery_ujs
+//= require rails-ujs
 ```
 
 #### i18n for notifications

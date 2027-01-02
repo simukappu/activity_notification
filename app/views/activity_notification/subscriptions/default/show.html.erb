@@ -159,24 +159,34 @@
 </style>
 
 <script>
+  function activityNotificationToggle(element, show) {
+    if (element) { element.style.display = show ? "block" : "none"; }
+  }
   loadSubscription();
   function loadSubscription() {
-    $(".field_wrapper.subscribing").find("input[type='checkbox']").change(function () {
-      $thisFieldWrapper = $(this).parent().parent().parent().parent();
-      if ($(this).prop('checked')) {
-        $thisFieldWrapper.next().slideDown();
-        $thisFieldWrapper.next().find("input[type='checkbox']").prop("checked", <%= ActivityNotification.config.subscribe_to_email_as_default %>);
-        $thisFieldWrapper.next().next().slideDown();
-        $thisFieldWrapper.next().next().find("input[type='checkbox']").prop("checked", <%= ActivityNotification.config.subscribe_to_optional_targets_as_default %>);
-      } else {
-        $thisFieldWrapper.next().slideUp();
-        $thisFieldWrapper.next().next().slideUp();
-        setTimeout(function () {
-          $thisFieldWrapper.next().find("input[type='checkbox']").prop("checked", false);
-          $thisFieldWrapper.next().next().find("input[type='checkbox']").prop("checked", false);
-        }, 400);
-      }
-    })
+    document.querySelectorAll(".field_wrapper.subscribing input[type='checkbox']").forEach(function (checkbox) {
+      checkbox.addEventListener("change", function () {
+        var fieldWrapper = this.parentElement.parentElement.parentElement.parentElement;
+        var emailWrapper = fieldWrapper.nextElementSibling;
+        var optionalTargetsWrapper = emailWrapper && emailWrapper.nextElementSibling;
+        var setChecked = function (wrapper, checked) {
+          if (wrapper) { wrapper.querySelectorAll("input[type='checkbox']").forEach(function (input) { input.checked = checked; }); }
+        };
+        if (this.checked) {
+          activityNotificationToggle(emailWrapper, true);
+          setChecked(emailWrapper, <%= ActivityNotification.config.subscribe_to_email_as_default %>);
+          activityNotificationToggle(optionalTargetsWrapper, true);
+          setChecked(optionalTargetsWrapper, <%= ActivityNotification.config.subscribe_to_optional_targets_as_default %>);
+        } else {
+          activityNotificationToggle(emailWrapper, false);
+          activityNotificationToggle(optionalTargetsWrapper, false);
+          setTimeout(function () {
+            setChecked(emailWrapper, false);
+            setChecked(optionalTargetsWrapper, false);
+          }, 400);
+        }
+      });
+    });
   }
 </script>
 

@@ -42,6 +42,9 @@
 <% if @target.notification_action_cable_allowed? %>
   <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/push.js/1.0.9/push.min.js" integrity="sha512-eiqtDDb4GUVCSqOSOTz/s/eiU4B31GrdSb17aPAA4Lv/Cjc8o+hnDvuNkgXhSI5yHuDvYkuojMaQmrB5JB31XQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
+    function setActionCableStatus(status) {
+      document.querySelectorAll(".action_cable_status").forEach(function (element) { element.textContent = status; });
+    }
     App.activity_notification = App.cable.subscriptions.create(
       {
         channel: "<%= @target.notification_action_cable_channel_class_name %>",
@@ -49,24 +52,24 @@
       },
       {
         connected: function() {
-          $(".action_cable_status").html("Online<%= " (authorized)" if @target.notification_action_cable_with_devise? %>");
+          setActionCableStatus("Online<%= " (authorized)" if @target.notification_action_cable_with_devise? %>");
         },
         disconnected: function() {
-          $(".action_cable_status").html("Offline");
+          setActionCableStatus("Offline");
         },
         rejected: function() {
-          $(".action_cable_status").html("Offline (unauthorized)");
+          setActionCableStatus("Offline (unauthorized)");
         },
         received: function(notification) {
           // Display notification
-          if (notification.group_owner_id == null) {
-            $(".notifications").prepend(notification.view);
-            $(".notification_count").html("<span class=unopened>" + notification.unopened_notification_count + "</span>");
-          } else {
-            $(".notification_" + notification.group_owner_id).remove();
-            $(".notifications").prepend(notification.group_owner_view);
-            $(".notification_count").html("<span class=unopened>" + notification.unopened_notification_count + "</span>");
+          if (notification.group_owner_id != null) {
+            document.querySelectorAll(".notification_" + notification.group_owner_id).forEach(function (element) { element.remove(); });
           }
+          var view = notification.group_owner_id == null ? notification.view : notification.group_owner_view;
+          document.querySelectorAll(".notifications").forEach(function (element) { element.insertAdjacentHTML("afterbegin", view); });
+          document.querySelectorAll(".notification_count").forEach(function (element) {
+            element.innerHTML = "<span class=unopened>" + notification.unopened_notification_count + "</span>";
+          });
           // Push notification using Web Notification API by Push.js
           Push.create('ActivityNotification', {
             body: notification.text,
