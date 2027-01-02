@@ -32,6 +32,9 @@ describe ActivityNotification::Generators::MigrationGenerator, type: :generator 
         subject { file(Dir["tmp/db/migrate/*_create_activity_notification_tables.rb"].first.gsub!('tmp/', '')) }
         it { is_expected.to exist }
         it { is_expected.to contain(/class CreateActivityNotificationTables < ActiveRecord::Migration\[\d\.\d\]/) }
+        it { is_expected.to contain(/t.string     :event_key/) }
+        it { is_expected.to contain(/t.bigint     :event_version/) }
+        it { is_expected.to contain(/index_notifications_on_target_and_event_key/) }
 
         if ActivityNotification.config.orm == :active_record
           it 'can be executed to migrate scheme' do

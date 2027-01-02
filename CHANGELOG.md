@@ -4,6 +4,7 @@
 Enhancements:
 
 * Add `config.current_target_for_request`, `config.current_target_for_subscription` and the `:default_routes` routing option to use the signed-in target as the default target without Devise integration, such as with the authentication generator of Rails
+* Add `:event_key` option to generate only one notification for each target and event, and `:update_existing` option with `:event_version` to update the notification of the event and broadcast it to Action Cable channels again. `activity_notification:migration` generator creates the columns, and `activity_notification:add_event_key_to_notifications` generator adds them to existing applications
 * Add `stop_if` and `stop_on_open` options to `cascade_notify` to stop cascading notifications by the state of the notifiable, such as a resolved approval request, instead of only by opening the notification
 * Document the authentication generator of Rails and the identifiers of Action Cable connections for the controllers and channels without Devise integration
 

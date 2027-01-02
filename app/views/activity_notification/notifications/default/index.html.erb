@@ -61,6 +61,9 @@
           setActionCableStatus("Offline (unauthorized)");
         },
         received: function(notification) {
+          // Replace the notification updated with a newer event instead of displaying it twice
+          var updated = document.querySelector(".notification_" + notification.id) != null;
+          document.querySelectorAll(".notification_" + notification.id).forEach(function (element) { element.remove(); });
           // Display notification
           if (notification.group_owner_id != null) {
             document.querySelectorAll(".notification_" + notification.group_owner_id).forEach(function (element) { element.remove(); });
@@ -70,7 +73,8 @@
           document.querySelectorAll(".notification_count").forEach(function (element) {
             element.innerHTML = "<span class=unopened>" + notification.unopened_notification_count + "</span>";
           });
-          // Push notification using Web Notification API by Push.js
+          // Push notification using Web Notification API by Push.js, except for updates of displayed notifications
+          if (updated) { return; }
           Push.create('ActivityNotification', {
             body: notification.text,
             timeout: 5000,

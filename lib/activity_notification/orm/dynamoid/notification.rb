@@ -36,6 +36,8 @@ module ActivityNotification
         field :parameters,     :raw,      default: {}
         field :opened_at,      :datetime
         field :group_owner_id, :string
+        field :event_key,      :string
+        field :event_version,  :integer
 
         # Belongs to group owner notification instance of this notification.
         # Only group member instance has :group_owner value.
@@ -64,6 +66,9 @@ module ActivityNotification
             # Update specific attributes we care about
             self.group_owner_id = fresh_record.group_owner_id
             self.opened_at = fresh_record.opened_at
+            self.parameters = fresh_record.parameters
+            self.event_version = fresh_record.event_version
+            self.updated_at = fresh_record.updated_at
           end
           self
         end
@@ -169,6 +174,69 @@ module ActivityNotification
         # @return [Boolean] If the notification is group owner
         def group_owner?
           super
+        end
+
+        # Returns if the notifications have the fields for event keys.
+        # @api private
+        # @return [Boolean] Always true, since the fields are defined in the model
+        def self.event_key_available?
+          true
+        end
+
+        # Returns the ID of the notification of the event for the target.
+        # The ID is derived from the target and the event key, so that conditional writes of new records keep the notification unique.
+        # @api private
+        # @param [Object] target Target of the notification
+        # @param [String] event_key Event key of the notification
+        # @return [String] ID of the notification of the event
+        def self.event_notification_id(target, event_key)
+          Digest::SHA256.hexdigest([target.class.name, target.id.to_s, event_key].to_json)
+        end
+
+        # Finds the notification of the event for the target.
+        # @api private
+        # @param [Object] target Target of the notification
+        # @param [String] event_key Event key of the notification
+        # @return [Notification, nil] Notification of the event
+        def self.find_event_notification(target, event_key)
+          find(event_notification_id(target, event_key), raise_error: false)
+        end
+
+        # Returns if the error is caused by the conditional write of the notification of the event.
+        # @api private
+        # @param [Exception] error Error raised when storing the notification
+        # @return [Boolean] If the error is caused by the conditional write
+        def self.event_key_conflict?(error)
+          error.is_a?(::Dynamoid::Errors::RecordNotUnique)
+        end
+
+        # Stores the notification of an event with the ID derived from the target and the event key.
+        # Dynamoid writes new records only when the ID does not exist.
+        # @api private
+        # @return [Boolean] If the notification is stored
+        # @raise [Dynamoid::Errors::RecordNotUnique] When the target already has the notification of the event
+        def save_event_notification
+          self.id = self.class.event_notification_id(target, event_key)
+          save
+        end
+
+        # Updates the parameters of the notification of an event with a newer event version.
+        # It updates the record with a condition on the stored event version, and retries when another process updated it.
+        # @api private
+        # @param [Hash] parameters New parameters of the notification
+        # @param [Integer] event_version Version of the event
+        # @return [Boolean] If the notification is updated
+        def update_event(parameters, event_version)
+          3.times do
+            current = self.class.find(id, raise_error: false)
+            return false if current.nil? || !newer_event_version?(event_version, current.event_version)
+            conditions = current.event_version.nil? ? { unless_exists: [:event_version] } : { if: { event_version: current.event_version } }
+            if self.class.update_fields(id, { parameters: parameters, event_version: event_version }, conditions)
+              reload
+              return true
+            end
+          end
+          false
         end
 
         # Raise ActivityNotification::DeleteRestrictionError for notifications.

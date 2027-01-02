@@ -2026,6 +2026,19 @@
             "format": "date-time",
             "nullable": true
           },
+          "event_key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Key of the event to generate only one notification for each target and event",
+            "example": "agent_run/1/progress"
+          },
+          "event_version": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Version of the event to update the notification only with a newer event",
+            "example": 3
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"

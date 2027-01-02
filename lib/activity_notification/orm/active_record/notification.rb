@@ -172,6 +172,54 @@ module ActivityNotification
         # @return [ActiveRecord_AssociationRelation<Notification>] Database query of notifications with notifier
         scope :with_notifier,                     -> { includes(:notifier) }
 
+        # Returns if the notifications table has the columns for event keys.
+        # @api private
+        # @return [Boolean] If the columns for event keys exist
+        def self.event_key_available?
+          (%w[event_key event_version] - column_names).empty?
+        end
+
+        # Finds the notification of the event for the target.
+        # @api private
+        # @param [Object] target Target of the notification
+        # @param [String] event_key Event key of the notification
+        # @return [Notification, nil] Notification of the event
+        def self.find_event_notification(target, event_key)
+          filtered_by_target(target).find_by(event_key: event_key)
+        end
+
+        # Returns if the error is caused by the unique index of event keys.
+        # @api private
+        # @param [Exception] error Error raised when storing the notification
+        # @return [Boolean] If the error is caused by the unique index of event keys
+        def self.event_key_conflict?(error)
+          error.is_a?(::ActiveRecord::RecordNotUnique)
+        end
+
+        # Stores the notification of an event in a savepoint, so that a conflict with the unique index does not abort the current transaction.
+        # @api private
+        # @return [Boolean] If the notification is stored
+        # @raise [ActiveRecord::RecordNotUnique] When the target already has the notification of the event
+        def save_event_notification
+          self.class.transaction(requires_new: true) { save }
+        end
+
+        # Updates the parameters of the notification of an event with a newer event version.
+        # @api private
+        # @param [Hash] parameters New parameters of the notification
+        # @param [Integer] event_version Version of the event
+        # @return [Boolean] If the notification is updated
+        def update_event(parameters, event_version)
+          updated = false
+          with_lock do
+            if newer_event_version?(event_version)
+              update!(parameters: parameters, event_version: event_version)
+              updated = true
+            end
+          end
+          updated
+        end
+
         # Raise DeleteRestrictionError for notifications.
         # @param [String] error_text Error text for raised exception
         # @raise [ActiveRecord::DeleteRestrictionError] DeleteRestrictionError from used ORM
