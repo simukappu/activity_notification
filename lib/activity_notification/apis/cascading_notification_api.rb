@@ -8,6 +8,8 @@ module ActivityNotification
     # Starts a cascading notification chain with the specified configuration.
     # The chain will automatically check the read status before each step and
     # only proceed if the notification remains unread.
+    # With :stop_if option, the chain also stops when the method of the notifiable returns a truthy value.
+    # The chain stops when the notifiable no longer exists.
     #
     # @example Simple cascade with Slack then email
     #   notification.cascade_notify([
@@ -22,6 +24,12 @@ module ActivityNotification
     #     { delay: 15.minutes, target: :email }
     #   ])
     #
+    # @example Cascade for an approval request until it is resolved, even after the notification is opened
+    #   notification.cascade_notify([
+    #     { delay: 30.minutes, target: :slack },
+    #     { delay: 2.hours, target: :email }
+    #   ], stop_if: :resolved?, stop_on_open: false)
+    #
     # @param [Array<Hash>] cascade_config Array of cascade step configurations
     # @option cascade_config [ActiveSupport::Duration] :delay Required. Time to wait before this step
     # @option cascade_config [Symbol, String] :target Required. Name of the optional target (e.g., :slack, :email)
@@ -29,11 +37,16 @@ module ActivityNotification
     # @param [Hash] options Additional options for cascade
     # @option options [Boolean] :validate (true) Whether to validate the cascade configuration
     # @option options [Boolean] :trigger_first_immediately (false) Whether to trigger the first target immediately without delay
+    # @option options [Symbol, String] :stop_if (nil) Name of a public method of the notifiable. The cascade stops when it returns a truthy value
+    # @option options [Boolean] :stop_on_open (true) Whether the cascade stops when the notification is opened
     # @return [Boolean] true if cascade was initiated successfully, false otherwise
-    # @raise [ArgumentError] if cascade_config is invalid and :validate is true
+    # @raise [ArgumentError] if cascade_config is invalid and :validate is true, or if :stop_if or :stop_on_open option is invalid
     def cascade_notify(cascade_config, options = {})
       validate = options.fetch(:validate, true)
       trigger_first_immediately = options.fetch(:trigger_first_immediately, false)
+      cascade_options = cascade_stop_options(options)
+      # Pass the stop conditions to the jobs only when they are configured, so that the jobs keep the same arguments as before
+      job_options = cascade_options.empty? ? [] : [cascade_options]
       
       # Validate configuration if requested
       if validate
@@ -46,8 +59,8 @@ module ActivityNotification
       # Return false if cascade config is empty
       return false if cascade_config.blank?
       
-      # Return false if notification is already opened
-      return false if opened?
+      # Return false if the stop conditions already hold, e.g. the notification is already opened
+      return false if cascade_stopped?(cascade_options)
       
       if defined?(ActiveJob) && defined?(ActivityNotification::CascadingNotificationJob) && 
          ActivityNotification::CascadingNotificationJob.respond_to?(:perform_later)
@@ -68,7 +81,7 @@ module ActivityNotification
             if first_delay.present?
               ActivityNotification::CascadingNotificationJob
                 .set(wait: first_delay)
-                .perform_later(id, remaining_config, 0)
+                .perform_later(id, remaining_config, 0, *job_options)
             end
           end
         else
@@ -79,11 +92,11 @@ module ActivityNotification
           if first_delay.present?
             ActivityNotification::CascadingNotificationJob
               .set(wait: first_delay)
-              .perform_later(id, cascade_config, 0)
+              .perform_later(id, cascade_config, 0, *job_options)
           else
             # If no delay specified for first step, trigger immediately
             ActivityNotification::CascadingNotificationJob
-              .perform_later(id, cascade_config, 0)
+              .perform_later(id, cascade_config, 0, *job_options)
           end
         end
         
@@ -94,6 +107,22 @@ module ActivityNotification
       end
     end
     
+    # Returns if the stop conditions of a cascade hold for this notification.
+    # The cascade stops when the notification is opened unless :stop_on_open is false,
+    # when the notifiable no longer exists, or when the :stop_if method of the notifiable returns a truthy value.
+    #
+    # @param [Hash] options Stop conditions of the cascade
+    # @option options [Symbol, String] :stop_if (nil) Name of a public method of the notifiable
+    # @option options [Boolean] :stop_on_open (true) Whether the cascade stops when the notification is opened
+    # @return [Boolean] If the stop conditions hold
+    def cascade_stopped?(options = {})
+      options = (options || {}).to_h.symbolize_keys
+      return true if options.fetch(:stop_on_open, true) && opened?
+      return true if notifiable.nil?
+      stop_if = options[:stop_if]
+      stop_if.present? && notifiable.public_send(stop_if) ? true : false
+    end
+
     # Validates a cascade configuration array
     #
     # @param [Array<Hash>] cascade_config The configuration to validate
@@ -159,6 +188,31 @@ module ActivityNotification
     end
     
     private
+
+    # Validates the stop condition options of cascade_notify.
+    # @param [Hash] options Options of cascade_notify
+    # @return [Hash] Stop conditions to pass to the jobs, only with values other than the defaults
+    # @raise [ArgumentError] if :stop_if or :stop_on_open option is invalid
+    def cascade_stop_options(options)
+      cascade_options = {}
+      stop_if = options[:stop_if]
+      unless stop_if.nil?
+        unless stop_if.is_a?(Symbol) || stop_if.is_a?(String)
+          raise ArgumentError, "Invalid cascade option: stop_if must be a Symbol or String as a method name of the notifiable"
+        end
+        unless notifiable.nil? || notifiable.respond_to?(stop_if)
+          raise ArgumentError, "Invalid cascade option: #{notifiable.class.name} does not respond to stop_if method #{stop_if}"
+        end
+        cascade_options[:stop_if] = stop_if.to_s
+      end
+      if options.key?(:stop_on_open)
+        unless [true, false].include?(options[:stop_on_open])
+          raise ArgumentError, "Invalid cascade option: stop_on_open must be true or false"
+        end
+        cascade_options[:stop_on_open] = false unless options[:stop_on_open]
+      end
+      cascade_options
+    end
     
     # Performs a single cascade step immediately (synchronously)
     # @api private

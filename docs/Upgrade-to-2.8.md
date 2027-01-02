@@ -107,3 +107,16 @@ notify_to :users, default_routes: true, with_subscription: true
 ```
 
 See [Authorizing requests without Devise](Functions.md#authorizing-requests-without-devise) and [Subscribing notifications from channels](Functions.md#subscribing-notifications-from-channels).
+
+### Stop conditions of cascading notifications
+
+*cascade_notify* accepts *stop_if* option, a method name of the notifiable, to stop the cascade when the method returns a truthy value, and *stop_on_open: false* to continue the cascade after the notification is opened. The cascade still stops when the notification is opened by default:
+
+```ruby
+notification.cascade_notify([
+  { delay: 30.minutes, target: :slack },
+  { delay: 2.hours, target: :email }
+], stop_if: :resolved?, stop_on_open: false)
+```
+
+Cascades also stop when the notifiable no longer exists. Jobs enqueued by v2.7.x run with the same behavior as before. See [Stop conditions](Functions.md#stop-conditions).

@@ -306,6 +306,73 @@ shared_examples_for :cascading_notification_api do
         end
       end
 
+      context "with stop conditions" do
+        let(:cascade_config) { [{ delay: 10.minutes, target: :slack }, { delay: 10.minutes, target: :email }] }
+
+        it "passes :stop_if option to the job as a method name" do
+          allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(false)
+          expect {
+            expect(test_instance.cascade_notify(cascade_config, stop_if: :resolved?)).to be true
+          }.to have_enqueued_job(ActivityNotification::CascadingNotificationJob)
+            .with(test_instance.id, cascade_config, 0, { stop_if: "resolved?" })
+        end
+
+        it "returns false without enqueuing a job when :stop_if method already returns true" do
+          allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(true)
+          expect {
+            expect(test_instance.cascade_notify(cascade_config, stop_if: "resolved?")).to be false
+          }.not_to have_enqueued_job(ActivityNotification::CascadingNotificationJob)
+        end
+
+        it "does not trigger the first target immediately when :stop_if method already returns true" do
+          allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(true)
+          expect(test_instance).not_to receive(:perform_cascade_step)
+          expect(test_instance.cascade_notify(cascade_config, stop_if: :resolved?, trigger_first_immediately: true)).to be false
+        end
+
+        it "passes :stop_if option to the remaining steps with trigger_first_immediately option" do
+          allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(false)
+          allow(test_instance).to receive(:perform_cascade_step)
+          expect {
+            test_instance.cascade_notify(cascade_config, stop_if: :resolved?, trigger_first_immediately: true)
+          }.to have_enqueued_job(ActivityNotification::CascadingNotificationJob)
+            .with(test_instance.id, cascade_config[1..-1], 0, { stop_if: "resolved?" })
+        end
+
+        it "starts a cascade for an opened notification with stop_on_open: false" do
+          test_instance.open!
+          expect {
+            expect(test_instance.cascade_notify(cascade_config, stop_on_open: false)).to be true
+          }.to have_enqueued_job(ActivityNotification::CascadingNotificationJob)
+            .with(test_instance.id, cascade_config, 0, { stop_on_open: false })
+        end
+
+        it "does not pass stop_on_open: true to the job since it is the default" do
+          expect {
+            test_instance.cascade_notify(cascade_config, stop_on_open: true)
+          }.to have_enqueued_job(ActivityNotification::CascadingNotificationJob)
+            .with(test_instance.id, cascade_config, 0)
+        end
+
+        it "raises ArgumentError for :stop_if option other than a method name" do
+          expect {
+            test_instance.cascade_notify(cascade_config, stop_if: ->(notifiable) { true })
+          }.to raise_error(ArgumentError, /stop_if must be a Symbol or String/)
+        end
+
+        it "raises ArgumentError for :stop_if method that the notifiable does not respond to" do
+          expect {
+            test_instance.cascade_notify(cascade_config, stop_if: :undefined_stop_condition?)
+          }.to raise_error(ArgumentError, /does not respond to stop_if method undefined_stop_condition\?/)
+        end
+
+        it "raises ArgumentError for :stop_on_open option other than true or false" do
+          expect {
+            test_instance.cascade_notify(cascade_config, stop_on_open: "false")
+          }.to raise_error(ArgumentError, /stop_on_open must be true or false/)
+        end
+      end
+
       context "without ActiveJob" do
         it "returns false and logs error if ActiveJob is not available" do
           allow(Rails.logger).to receive(:error)
@@ -462,6 +529,32 @@ shared_examples_for :cascading_notification_api do
         expect(result[:errors].length).to eq(2)
         expect(result[:errors]).to include("Step 0 missing required :target parameter")
         expect(result[:errors]).to include("Step 1 missing :delay parameter")
+      end
+    end
+
+    describe "#cascade_stopped?" do
+      it "returns true for an opened notification as default" do
+        test_instance.open!
+        expect(test_instance.cascade_stopped?).to be true
+        expect(test_instance.cascade_stopped?(stop_on_open: false)).to be false
+      end
+
+      it "returns false for an unopened notification as default" do
+        expect(test_instance.cascade_stopped?).to be false
+        expect(test_instance.cascade_stopped?(nil)).to be false
+      end
+
+      it "returns the result of :stop_if method of the notifiable" do
+        allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(true)
+        expect(test_instance.cascade_stopped?(stop_if: :resolved?)).to be true
+        expect(test_instance.cascade_stopped?("stop_if" => "resolved?")).to be true
+        allow_any_instance_of(test_instance.notifiable.class).to receive(:resolved?).and_return(nil)
+        expect(test_instance.cascade_stopped?(stop_if: :resolved?)).to be false
+      end
+
+      it "returns true when the notifiable no longer exists" do
+        allow(test_instance).to receive(:notifiable).and_return(nil)
+        expect(test_instance.cascade_stopped?).to be true
       end
     end
 

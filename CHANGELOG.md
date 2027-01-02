@@ -4,10 +4,12 @@
 Enhancements:
 
 * Add `config.current_target_for_request`, `config.current_target_for_subscription` and the `:default_routes` routing option to use the signed-in target as the default target without Devise integration, such as with the authentication generator of Rails
+* Add `stop_if` and `stop_on_open` options to `cascade_notify` to stop cascading notifications by the state of the notifiable, such as a resolved approval request, instead of only by opening the notification
 * Document the authentication generator of Rails and the identifiers of Action Cable connections for the controllers and channels without Devise integration
 
 Bug Fixes:
 
+* Stop cascading notifications when the notifiable no longer exists, instead of raising `NoMethodError` in `CascadingNotificationJob`
 * Return `id` of Mongoid models serialized with `only: [:id]`, such as group members embedded in API responses with `config.restrict_api_response_fields`
 
 Dependency:

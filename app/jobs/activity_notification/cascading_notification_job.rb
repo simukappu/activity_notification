@@ -22,8 +22,11 @@ if defined?(ActiveJob)
     # @option cascade_config [Symbol, String] :target Name of the optional target to trigger (e.g., :slack, :email)
     # @option cascade_config [Hash] :options Optional parameters to pass to the optional target
     # @param [Integer] step_index Current step index in the cascade chain (0-based)
-    # @return [Hash, nil] Result of triggering the optional target, or nil if notification was read or not found
-    def perform(notification_id, cascade_config, step_index = 0)
+    # @param [Hash] cascade_options Stop conditions of the cascade
+    # @option cascade_options [String] :stop_if Name of a public method of the notifiable. The cascade stops when it returns a truthy value
+    # @option cascade_options [Boolean] :stop_on_open (true) Whether the cascade stops when the notification is opened
+    # @return [Hash, nil] Result of triggering the optional target, or nil if the cascade stopped or the notification was not found
+    def perform(notification_id, cascade_config, step_index = 0, cascade_options = {})
       # Find the notification using ORM-appropriate method
       # :nocov:
       notification = case ActivityNotification.config.orm
@@ -40,8 +43,8 @@ if defined?(ActiveJob)
                      end
       # :nocov:
       
-      # Return early if notification not found or has been opened (read)
-      return nil if notification.nil? || notification.opened?
+      # Return early if notification not found or the stop conditions hold with the latest state of the notification and the notifiable
+      return nil if notification.nil? || notification.cascade_stopped?(cascade_options)
       
       # Get current step configuration
       current_step = cascade_config[step_index]
@@ -65,7 +68,8 @@ if defined?(ActiveJob)
           self.class.set(wait: delay).perform_later(
             notification_id,
             cascade_config,
-            next_step_index
+            next_step_index,
+            *(cascade_options.present? ? [cascade_options] : [])
           )
         end
       end
