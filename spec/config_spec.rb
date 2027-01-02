@@ -32,6 +32,13 @@ describe ActivityNotification::Config do
     end
   end
 
+  describe "ActivityNotification.deprecator" do
+    it "returns a deprecator of activity_notification" do
+      expect(ActivityNotification.deprecator).to be_a(ActiveSupport::Deprecation)
+      expect(ActivityNotification.deprecator.gem_name).to eq("activity_notification")
+    end
+  end
+
   describe "config.enabled" do
     let(:config) { ActivityNotification::Config.new }
 
