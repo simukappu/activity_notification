@@ -64,7 +64,7 @@ You can see sample single page application using [Vue.js](https://vuejs.org) as 
 ## Table of Contents
 
 - [About](#about)
-  - [Public REST API reference as OpenAPI Specification](#public-rest-apu-reference-as-openapi-specification)
+  - [Public REST API reference as OpenAPI Specification](#public-rest-api-reference-as-openapi-specification)
 - [Getting Started](#getting-started)
 - [Setup](/docs/Setup.md#Setup)
   - [Gem installation](/docs/Setup.md#gem-installation)

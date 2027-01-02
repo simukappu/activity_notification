@@ -540,7 +540,7 @@ Rails.application.routes.draw do
 end
 ```
 
-Then, you can call *activity_notification* REST API as */api/v2/notifications* from your frontend application. See [REST API backend](#rest-api-backend) for more details.
+Then, you can call *activity_notification* REST API as */api/v2/notifications* from your frontend application. See [REST API backend](Functions.md#rest-api-backend) for more details.
 
 ### Creating notifications
 
