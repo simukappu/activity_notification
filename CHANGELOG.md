@@ -10,7 +10,11 @@ Breaking Changes:
 * Reject instance-level subscriptions from the subscription controllers unless the notifiable defines `instance_subscription_allowed?`, which returns false by default
 * Raise `ActivityNotification::ConfigError` for `config.enabled = false` and for `config.composite_key_delimiter` that can occur in class names with Dynamoid ORM
 
-* Remove `jquery-rails`, `swagger-blocks` and `i18n` from the runtime dependencies, so that `railties` is the only one. The bundled views no longer use jQuery and work with Rails UJS, such as `rails-ujs` of Action View. The OpenAPI document of the REST API is shipped as `lib/activity_notification/openapi.json`, and the `ActivityNotification::Swagger` modules are removed
+Dependency:
+
+* Remove `jquery-rails`. The bundled views no longer use jQuery, and work with Rails UJS such as `rails-ujs` of Action View
+* Remove `swagger-blocks`. The OpenAPI document of the REST API is shipped as `lib/activity_notification/openapi.json`, and the `ActivityNotification::Swagger` modules are removed
+* Remove `i18n`, which `activesupport` already requires. `railties` is now the only runtime dependency
 
 Bug Fixes:
 
