@@ -1,0 +1,2360 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "version": "2.7.6",
+    "description": "A default REST API created by activity_notification which provides integrated user activity notifications for Ruby on Rails",
+    "title": "ActivityNotification",
+    "termsOfService": "https://github.com/simukappu/activity_notification",
+    "contact": {
+      "name": "activity_notification community",
+      "url": "https://github.com/simukappu/activity_notification#help"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/simukappu/activity_notification/blob/master/MIT-LICENSE"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://activity-notification-example.herokuapp.com/api/{version}",
+      "description": "ActivityNotification online demo including REST API",
+      "variables": {
+        "version": {
+          "enum": [
+            "v2"
+          ],
+          "default": "v2"
+        }
+      }
+    },
+    {
+      "url": "http://localhost:3000/api/{version}",
+      "description": "Example Rails application at localhost including REST API",
+      "variables": {
+        "version": {
+          "enum": [
+            "v2"
+          ],
+          "default": "v2"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "notifications",
+      "description": "Operations about user activity notifications",
+      "externalDocs": {
+        "description": "Find out more",
+        "url": "https://github.com/simukappu/activity_notification#creating-notifications"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "description": "Operations about subscription management",
+      "externalDocs": {
+        "description": "Find out more",
+        "url": "https://github.com/simukappu/activity_notification#subscription-management"
+      }
+    }
+  ],
+  "paths": {
+    "/{target_type}/{target_id}/notifications": {
+      "get": {
+        "summary": "Get notifications",
+        "description": "Returns notification index of the target.",
+        "operationId": "getNotifications",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Filter option to load notification index by their status",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "auto",
+              "opened",
+              "unopened"
+            ],
+            "default": "auto"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of notifications to return",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "reverse",
+            "in": "query",
+            "description": "Whether notification index will be ordered as earliest first",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "name": "without_grouping",
+            "in": "query",
+            "description": "Whether notification index will include group members, same as 'with_group_members'",
+            "required": false,
+            "type": "boolean",
+            "default": false,
+            "example": true
+          },
+          {
+            "name": "with_group_members",
+            "in": "query",
+            "description": "Whether notification index will include group members, same as 'without_grouping'",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "name": "filtered_by_type",
+            "in": "query",
+            "description": "Notifiable type to filter notification index: e.g. 'Comment'",
+            "required": false,
+            "type": "string",
+            "example": "Comment"
+          },
+          {
+            "name": "filtered_by_group_type",
+            "in": "query",
+            "description": "Group type to filter notification index, valid with 'filtered_by_group_id': e.g. 'Article'",
+            "required": false,
+            "type": "string",
+            "example": "Article"
+          },
+          {
+            "name": "filtered_by_group_id",
+            "in": "query",
+            "description": "Group instance ID to filter notification index, valid with 'filtered_by_group_type'",
+            "required": false,
+            "type": "string",
+            "example": 2
+          },
+          {
+            "name": "filtered_by_key",
+            "in": "query",
+            "description": "Key of notifications to filter notification index: e.g. 'comment.default'",
+            "required": false,
+            "type": "string",
+            "example": "comment.default"
+          },
+          {
+            "name": "later_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index later than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2017-01-02T12:51:50.576Z"
+          },
+          {
+            "name": "earlier_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index earlier than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2037-01-02T12:51:50.576Z"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification index of the target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of notification index records",
+                      "example": 1
+                    },
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      },
+                      "description": "Notification index, which means array of notifications of the target"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/notifications/open_all": {
+      "post": {
+        "summary": "Open all notifications",
+        "description": "Opens all notifications of the target.",
+        "operationId": "openAllNotifications",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "filtered_by_type",
+            "in": "query",
+            "description": "Notifiable type to filter notification index: e.g. 'Comment'",
+            "required": false,
+            "type": "string",
+            "example": "Comment"
+          },
+          {
+            "name": "filtered_by_group_type",
+            "in": "query",
+            "description": "Group type to filter notification index, valid with 'filtered_by_group_id': e.g. 'Article'",
+            "required": false,
+            "type": "string",
+            "example": "Article"
+          },
+          {
+            "name": "filtered_by_group_id",
+            "in": "query",
+            "description": "Group instance ID to filter notification index, valid with 'filtered_by_group_type'",
+            "required": false,
+            "type": "string",
+            "example": 2
+          },
+          {
+            "name": "filtered_by_key",
+            "in": "query",
+            "description": "Key of notifications to filter notification index: e.g. 'comment.default'",
+            "required": false,
+            "type": "string",
+            "example": "comment.default"
+          },
+          {
+            "name": "later_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index later than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2017-01-02T12:51:50.577Z"
+          },
+          {
+            "name": "earlier_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index earlier than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2037-01-02T12:51:50.577Z"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Array of specific notification IDs to open",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "1",
+              "2",
+              "3"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opened notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of opened notification records",
+                      "example": 1
+                    },
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      },
+                      "description": "Opened notifications"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/notifications/destroy_all": {
+      "post": {
+        "summary": "Destroy all notifications",
+        "description": "Destroys all notifications of the target matching filter criteria.",
+        "operationId": "destroyAllNotifications",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "filtered_by_type",
+            "in": "query",
+            "description": "Notifiable type to filter notification index: e.g. 'Comment'",
+            "required": false,
+            "type": "string",
+            "example": "Comment"
+          },
+          {
+            "name": "filtered_by_group_type",
+            "in": "query",
+            "description": "Group type to filter notification index, valid with 'filtered_by_group_id': e.g. 'Article'",
+            "required": false,
+            "type": "string",
+            "example": "Article"
+          },
+          {
+            "name": "filtered_by_group_id",
+            "in": "query",
+            "description": "Group instance ID to filter notification index, valid with 'filtered_by_group_type'",
+            "required": false,
+            "type": "string",
+            "example": 2
+          },
+          {
+            "name": "filtered_by_key",
+            "in": "query",
+            "description": "Key of notifications to filter notification index: e.g. 'comment.default'",
+            "required": false,
+            "type": "string",
+            "example": "comment.default"
+          },
+          {
+            "name": "later_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index later than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2017-01-02T12:51:50.577Z"
+          },
+          {
+            "name": "earlier_than",
+            "in": "query",
+            "description": "ISO 8601 format time to filter notification index earlier than specified time",
+            "required": false,
+            "type": "string",
+            "format": "date-time",
+            "example": "2037-01-02T12:51:50.577Z"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Array of specific notification IDs to destroy",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "1",
+              "2",
+              "3"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Destroyed notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of destroyed notification records",
+                      "example": 3
+                    },
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      },
+                      "description": "Destroyed notifications"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/notifications/{id}": {
+      "get": {
+        "summary": "Get notification",
+        "description": "Returns a single notification.",
+        "operationId": "getNotification",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of notification record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found single notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete notification",
+        "description": "Deletes a notification.",
+        "operationId": "deleteNotification",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of notification record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content as successfully deleted"
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/notifications/{id}/open": {
+      "put": {
+        "summary": "Open notification",
+        "description": "Opens a notification.",
+        "operationId": "openNotification",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of notification record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          },
+          {
+            "name": "move",
+            "in": "query",
+            "description": "Whether it redirects to notifiable_path after the notification is opened",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opened notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of opened notification records",
+                      "example": 2
+                    },
+                    "notification": {
+                      "type": "object",
+                      "$ref": "#/components/schemas/Notification",
+                      "description": "Opened notification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Opened notification and redirection to notifiable_path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "notifiable_path for redirection"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of opened notification records",
+                      "example": 2
+                    },
+                    "notification": {
+                      "type": "object",
+                      "$ref": "#/components/schemas/Notification",
+                      "description": "Opened notification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/notifications/{id}/move": {
+      "get": {
+        "summary": "Move to notifiable_path",
+        "description": "Moves to notifiable_path of the notification.",
+        "operationId": "moveNotification",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of notifications: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of notifications. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of notification record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          },
+          {
+            "name": "open",
+            "in": "query",
+            "description": "Whether the notification will be opened. The notification is opened only with a valid open_token, since GET requests are not protected from CSRF. Use PUT /{target_type}/{target_id}/notifications/{id}/open with move parameter to open and move without a token.",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "name": "open_token",
+            "in": "query",
+            "description": "Token to open the notification with open parameter, which is generated by Notification#open_token and added by move_notification_path_for and move_notification_url_for helpers",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirection to notifiable path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Notifiable path for redirection"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of opened notification records",
+                      "example": 2
+                    },
+                    "notification": {
+                      "type": "object",
+                      "$ref": "#/components/schemas/Notification",
+                      "description": "Found notification to move"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions": {
+      "get": {
+        "summary": "Get subscriptions",
+        "description": "Returns subscription index of the target.",
+        "operationId": "getSubscriptions",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Filter option to load subscription index by their configuration status",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "all",
+              "configured",
+              "unconfigured"
+            ],
+            "default": "all"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of subscriptions to return",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "reverse",
+            "in": "query",
+            "description": "Whether subscription index and unconfigured notification keys will be ordered as earliest first",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "name": "filtered_by_key",
+            "in": "query",
+            "description": "Key of subscriptions to filter subscription index: e.g. 'comment.default'",
+            "required": false,
+            "type": "string",
+            "example": "comment.default"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Subscription index of the target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured_count": {
+                      "type": "integer",
+                      "description": "Number of configured subscription records",
+                      "example": 1
+                    },
+                    "subscriptions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Subscription"
+                      },
+                      "description": "Subscription index, which means array of configured subscriptions of the target"
+                    },
+                    "unconfigured_count": {
+                      "type": "integer",
+                      "description": "Number of unconfigured notification keys",
+                      "example": 1
+                    },
+                    "unconfigured_notification_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "example": "article.default"
+                      },
+                      "description": "Unconfigured notification keys, which means array of configured notification keys of the target to configure subscriptions"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create subscription",
+        "description": "Creates new subscription.",
+        "operationId": "createSubscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "subscription",
+            "in": "body",
+            "description": "Subscription parameters",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SubscriptionInput"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/find": {
+      "get": {
+        "summary": "Find subscription",
+        "description": "Find and returns a single subscription.",
+        "operationId": "findSubscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Key of the subscription to find",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found single subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/optional_target_names": {
+      "get": {
+        "summary": "Find configured optional_target names",
+        "description": "Finds and returns configured optional_target names from specified key.",
+        "operationId": "findOptionalTargetNames",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Key of the notification and subscription to find",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found configured optional_target names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured_count": {
+                      "type": "integer",
+                      "description": "Number of configured optional_target names",
+                      "example": 1
+                    },
+                    "optional_target_names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "example": "action_cable_channel"
+                      },
+                      "description": "Configured optional_target names"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}": {
+      "get": {
+        "summary": "Get subscription",
+        "description": "Returns a single subscription.",
+        "operationId": "getSubscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found single subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete subscription",
+        "description": "Deletes a subscription.",
+        "operationId": "deleteSubscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content as successfully deleted"
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/subscribe": {
+      "put": {
+        "summary": "Subscribe to notifications",
+        "description": "Updates a subscription to subscribe to the notifications.",
+        "operationId": "subscribeNotifications",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          },
+          {
+            "name": "with_email_subscription",
+            "in": "query",
+            "description": "Whether the subscriber (target) also subscribes notification email",
+            "required": false,
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "name": "with_optional_targets",
+            "in": "query",
+            "description": "Whether the subscriber (target) also subscribes optional targets",
+            "required": false,
+            "type": "boolean",
+            "default": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/unsubscribe": {
+      "put": {
+        "summary": "Unsubscribe to notifications",
+        "description": "Updates a subscription to unsubscribe to the notifications.",
+        "operationId": "unsubscribeNotifications",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/subscribe_to_email": {
+      "put": {
+        "summary": "Subscribe to notification email",
+        "description": "Updates a subscription to subscribe to the notification email.",
+        "operationId": "subscribeNotificationEmail",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/unsubscribe_to_email": {
+      "put": {
+        "summary": "Unsubscribe to notification email",
+        "description": "Updates a subscription to unsubscribe to the notification email.",
+        "operationId": "unsubscribeNotificationEmail",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/subscribe_to_optional_target": {
+      "put": {
+        "summary": "Subscribe to optional target",
+        "description": "Updates a subscription to subscribe to the specified optional target.",
+        "operationId": "subscribeOptionalTarget",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          },
+          {
+            "name": "optional_target_name",
+            "in": "query",
+            "description": "Class name of the optional target implementation: e.g. 'amazon_sns', 'slack' and so on",
+            "required": true,
+            "type": "string",
+            "example": "slack"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{target_type}/{target_id}/subscriptions/{id}/unsubscribe_to_optional_target": {
+      "put": {
+        "summary": "Unsubscribe to optional target",
+        "description": "Updates a subscription to unsubscribe to the specified optional target.",
+        "operationId": "unsubscribeOptionalTarget",
+        "tags": [
+          "subscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "description": "Target type of subscriptions: e.g. 'users'",
+            "required": true,
+            "type": "string",
+            "example": "users"
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "description": "Target ID of subscriptions. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 1
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of subscription record. This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "required": true,
+            "type": "string",
+            "example": 123
+          },
+          {
+            "name": "optional_target_name",
+            "in": "query",
+            "description": "Class name of the optional target implementation: e.g. 'amazon_sns', 'slack' and so on",
+            "required": true,
+            "type": "string",
+            "example": "slack"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden because of invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NotificationAttributes": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "example": 123
+          },
+          "target_type": {
+            "type": "string",
+            "example": "User"
+          },
+          "target_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "example": 1
+          },
+          "notifiable_type": {
+            "type": "string",
+            "example": "Comment"
+          },
+          "notifiable_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "example": 22
+          },
+          "key": {
+            "type": "string",
+            "example": "comment.default"
+          },
+          "group_type": {
+            "type": "string",
+            "nullable": true,
+            "example": "Article"
+          },
+          "group_id": {
+            "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "nullable": true,
+            "example": 11
+          },
+          "group_owner_id": {
+            "description": "This parameter type is integer with ActiveRecord, but will be string or object including $oid with Mongoid or Dynamoid ORMs.",
+            "nullable": true,
+            "example": 123
+          },
+          "notifier_type": {
+            "type": "string",
+            "nullable": true,
+            "example": "User"
+          },
+          "notifier_id": {
+            "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+            "nullable": true,
+            "example": 2
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "test_default_param": "1"
+            }
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "notifiable_type",
+          "notifiable_id",
+          "key",
+          "created_at",
+          "updated_at",
+          "target",
+          "notifiable"
+        ],
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NotificationAttributes"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "notifiable_path": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "example": "/articles/11"
+              },
+              "printable_notifiable_name": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "example": "comment \"This is the first Stephen's comment to Ichiro's article.\""
+              },
+              "group_member_notifier_count": {
+                "type": "integer",
+                "example": 1
+              },
+              "group_notification_count": {
+                "type": "integer",
+                "example": 2
+              },
+              "target": {
+                "type": "object",
+                "description": "Associated target model in your application",
+                "example": {
+                  "id": 1,
+                  "email": "ichiro@example.com",
+                  "name": "Ichiro",
+                  "created_at": "2027-01-02T12:51:50.529Z",
+                  "updated_at": "2027-01-02T12:51:50.529Z",
+                  "provider": "email",
+                  "uid": "",
+                  "printable_type": "User",
+                  "printable_target_name": "Ichiro"
+                }
+              },
+              "notifiable": {
+                "type": "object",
+                "description": "Associated notifiable model in your application",
+                "example": {
+                  "id": 22,
+                  "user_id": 2,
+                  "article_id": 11,
+                  "body": "This is the first Stephen's comment to Ichiro's article.",
+                  "created_at": "2027-01-02T12:51:50.529Z",
+                  "updated_at": "2027-01-02T12:51:50.529Z",
+                  "printable_type": "Comment"
+                }
+              },
+              "group": {
+                "type": "object",
+                "description": "Associated group model in your application",
+                "nullable": true,
+                "example": {
+                  "id": 11,
+                  "user_id": 4,
+                  "title": "Ichiro's great article",
+                  "body": "This is Ichiro's great article. Please read it!",
+                  "created_at": "2027-01-02T12:51:50.529Z",
+                  "updated_at": "2027-01-02T12:51:50.529Z",
+                  "printable_type": "Article",
+                  "printable_group_name": "article \"Ichiro's great article\""
+                }
+              },
+              "notifier": {
+                "type": "object",
+                "description": "Associated notifier model in your application",
+                "nullable": true,
+                "example": {
+                  "id": 2,
+                  "email": "stephen@example.com",
+                  "name": "Stephen",
+                  "created_at": "2027-01-02T12:51:50.529Z",
+                  "updated_at": "2027-01-02T12:51:50.529Z",
+                  "provider": "email",
+                  "uid": "",
+                  "printable_type": "User",
+                  "printable_notifier_name": "Stephen"
+                }
+              },
+              "group_members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationAttributes"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Error": {
+        "required": [
+          "gem",
+          "error"
+        ],
+        "properties": {
+          "gem": {
+            "type": "string",
+            "description": "Name of gem generating this error",
+            "default": "activity_notification",
+            "example": "activity_notification"
+          },
+          "error": {
+            "type": "object",
+            "description": "Error information",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "description": "Error code: default value is HTTP status code"
+              },
+              "message": {
+                "type": "string",
+                "description": "Error message"
+              },
+              "type": {
+                "type": "string",
+                "description": "Error type describing error message"
+              }
+            }
+          }
+        }
+      },
+      "SubscriptionAttributes": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "comment.default"
+          },
+          "subscribing": {
+            "type": "boolean",
+            "default": true,
+            "example": true
+          },
+          "subscribing_to_email": {
+            "type": "boolean",
+            "default": true,
+            "example": true
+          }
+        }
+      },
+      "Subscription": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "key",
+          "subscribing",
+          "subscribing_to_email",
+          "created_at",
+          "updated_at",
+          "target"
+        ],
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+                "example": 321
+              },
+              "target_type": {
+                "type": "string",
+                "example": "User"
+              },
+              "target_id": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "This parameter type is integer with ActiveRecord, but will be string with Mongoid or Dynamoid ORMs.",
+                "example": 1
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/SubscriptionAttributes"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subscribed_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "unsubscribed_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "subscribed_to_email_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "unsubscribed_to_email_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "optional_targets": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "subscribing": {
+                      "type": "boolean"
+                    },
+                    "subscribed_at": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "action_cable_channel": {
+                    "subscribing": true,
+                    "subscribed_at": "2027-01-02T12:51:50.529Z",
+                    "unsubscribed_at": null
+                  },
+                  "slack": {
+                    "subscribing": false,
+                    "subscribed_at": null,
+                    "unsubscribed_at": "2027-01-02T12:51:50.529Z"
+                  }
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "target": {
+                "type": "object",
+                "description": "Associated target model in your application",
+                "example": {
+                  "id": 1,
+                  "email": "ichiro@example.com",
+                  "name": "Ichiro",
+                  "created_at": "2027-01-02T12:51:50.529Z",
+                  "updated_at": "2027-01-02T12:51:50.529Z"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SubscriptionInput": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SubscriptionAttributes"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "optional_targets": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "subscribing": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "action_cable_channel": {
+                    "subscribing": true
+                  },
+                  "slack": {
+                    "subscribing": false
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

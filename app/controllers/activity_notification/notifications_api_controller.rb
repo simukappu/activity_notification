@@ -1,8 +1,6 @@
 module ActivityNotification
   # Controller to manage notifications API.
   class NotificationsApiController < NotificationsController
-    # Include Swagger API reference
-    include Swagger::NotificationsApi
     # Include CommonApiController to select target and define common methods
     include CommonApiController
     rescue_from ActivityNotification::NotifiableNotFoundError, with: :render_notifiable_not_found

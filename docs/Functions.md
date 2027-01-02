@@ -773,7 +773,7 @@ If you need finer control over the response shape, override the serialization op
 
 Public API reference is also hosted in [SwaggerHub](https://swagger.io/tools/swaggerhub/) here: **https://app.swaggerhub.com/apis-docs/simukappu/activity-notification/**
 
-You can also publish OpenAPI Specification in your own application using *[ActivityNotification::ApidocsController](/app/controllers/activity_notification/apidocs_controller.rb)* like this:
+The OpenAPI document is shipped in the gem as *[lib/activity_notification/openapi.json](/lib/activity_notification/openapi.json)*. You can also publish it in your own application using *[ActivityNotification::ApidocsController](/app/controllers/activity_notification/apidocs_controller.rb)* like this:
 
 ```ruby
 Rails.application.routes.draw do

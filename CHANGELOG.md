@@ -10,6 +10,8 @@ Breaking Changes:
 * Reject instance-level subscriptions from the subscription controllers unless the notifiable defines `instance_subscription_allowed?`, which returns false by default
 * Raise `ActivityNotification::ConfigError` for `config.enabled = false` and for `config.composite_key_delimiter` that can occur in class names with Dynamoid ORM
 
+* Remove `jquery-rails`, `swagger-blocks` and `i18n` from the runtime dependencies, so that `railties` is the only one. The bundled views no longer use jQuery and work with Rails UJS, such as `rails-ujs` of Action View. The OpenAPI document of the REST API is shipped as `lib/activity_notification/openapi.json`, and the `ActivityNotification::Swagger` modules are removed
+
 Bug Fixes:
 
 * Return `id` of Mongoid models serialized with `only: [:id]`, such as group members embedded in API responses with `config.restrict_api_response_fields`

@@ -1,8 +1,6 @@
 module ActivityNotification
   # Controller to manage subscriptions API.
   class SubscriptionsApiController < SubscriptionsController
-    # Include Swagger API reference
-    include Swagger::SubscriptionsApi
     # Include CommonApiController to select target and define common methods
     include CommonApiController
     before_action :set_subscription, except: [:index, :create, :find, :optional_target_names]

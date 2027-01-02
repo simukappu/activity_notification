@@ -61,6 +61,13 @@ end
 
 Instance-level subscriptions created with *create_subscription* of targets in your application code are not affected. See [Instance-level subscriptions](Functions.md#instance-level-subscriptions).
 
+### Runtime dependencies
+
+*railties* is the only runtime dependency. *jquery-rails*, *swagger-blocks* and *i18n* are removed.
+
+* The bundled views no longer use jQuery. Their links with *remote: true* and *method: :put* and their JavaScript responses still need Rails UJS. Load *rails-ujs* of Action View, e.g. `//= require rails-ujs` in *application.js*, or keep `//= require jquery_ujs` and add *jquery-rails* to your Gemfile. If your application uses jQuery through *activity_notification*, add *jquery-rails* to your Gemfile.
+* The OpenAPI document of the REST API is shipped as *lib/activity_notification/openapi.json*, which *ActivityNotification::ApidocsController* serves. The *ActivityNotification::Swagger* modules are removed. If your application extends the API reference with *swagger-blocks*, add *swagger-blocks* to your Gemfile and merge your definitions into the shipped document.
+
 ### Configuration errors
 
 The following settings raise *ActivityNotification::ConfigError*:

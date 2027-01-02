@@ -659,6 +659,12 @@ shared_examples_for :notifications_api_request do
       write_schema_file(response.body)
       expect(read_schema_file["openapi"]).to eq("3.0.0")
     end
+
+    it "returns the OpenAPI document shipped in the gem with the version of activity_notification" do
+      get "#{root_path}/apidocs"
+      document = JSON.parse(File.read(ActivityNotification::ApidocsController::OPENAPI_DOCUMENT_PATH))
+      expect(JSON.parse(response.body)).to eq(document.merge("info" => document["info"].merge("version" => ActivityNotification::VERSION)))
+    end
   end
 
   describe "GET /{target_type}/{target_id}/notifications", type: :request do
