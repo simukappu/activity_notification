@@ -1,27 +1,9 @@
 require 'channels/notification_channel_shared_examples'
-
-#TODO Make it more smart test method
-module ActivityNotification
-  module Test
-    class NotificationWithDeviseChannel < ::ActivityNotification::NotificationWithDeviseChannel
-      @@custom_current_target = nil
-
-      def set_custom_current_target(custom_current_target)
-        @@custom_current_target = custom_current_target
-      end
-
-      def find_current_target(devise_type = nil, **options)
-        super(devise_type, **options)
-      rescue NoMethodError
-        devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
-        @@custom_current_target.is_a?(devise_type.to_model_class) ? @@custom_current_target : nil
-      end
-    end
-  end
-end
+# Devise registers the Warden callback of :timeoutable module when a model uses the module
+require 'devise/hooks/timeoutable'
 
 # @See https://github.com/palkan/action-cable-testing
-describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :channel do
+describe ActivityNotification::NotificationWithDeviseChannel, type: :channel do
   let(:test_user)            { create(:confirmed_user) }
   let(:unauthenticated_user) { create(:confirmed_user) }
   let(:test_target)          { create(:admin, user: test_user) }
@@ -30,10 +12,28 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
   let(:extra_params)         { { devise_type: :users } }
   let(:valid_session)        {}
 
-  #TODO Make it more smart test method
-  #include Devise::Test::IntegrationHelpers
-  def sign_in(current_target)
-    described_class.new(ActionCable::Channel::ConnectionStub.new, {}).set_custom_current_target(current_target)
+  # Connects with Warden over the session, as Warden middleware does for the Action Cable request
+  def connect_with_session(session)
+    env = Rack::MockRequest.env_for('/cable').merge(Rails.application.env_config)
+    env['rack.session'] = session
+    # Devise configures Warden when the routes are finalized
+    Devise.configure_warden!
+    env['warden'] = Warden::Proxy.new(env, Warden::Manager.new(nil) { |config| config.merge!(Devise.warden_config) })
+    @connection_env = env
+    stub_connection
+  end
+
+  def stub_connection(identifiers = {})
+    env = @connection_env
+    super.tap { |connection| connection.define_singleton_method(:env) { env } if env }
+  end
+
+  def user_session(user, salt = user.authenticatable_salt)
+    { "warden.user.user.key" => [[user.id], salt] }
+  end
+
+  def sign_in(user)
+    connect_with_session(user_session(user))
   end
 
   before do
@@ -93,7 +93,7 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
     let(:target_params) { { target_type: target_type, devise_type: :users } }
 
     def subscribe_with_session_key(session_key)
-      allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => session_key })
+      connect_with_session({ "warden.user.user.key" => session_key })
       subscribe(target_params)
     end
 
@@ -107,8 +107,22 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       expect(subscription).to be_rejected
     end
 
+    it "rejects subscription when a Warden callback rejects the session" do
+      connect_with_session(user_session(test_target.user))
+      allow_any_instance_of(Warden::Proxy).to receive(:authenticate) { throw :warden, scope: :user }
+      subscribe(target_params)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription when Warden is not available on the connection" do
+      @connection_env = nil
+      stub_connection
+      subscribe(target_params)
+      expect(subscription).to be_rejected
+    end
+
     it "rejects subscription with devise_type that is not a Devise model" do
-      allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.article.key" => [[1], "salt"] })
+      connect_with_session({ "warden.user.article.key" => [[1], "salt"] })
       subscribe(target_params.merge(devise_type: :articles))
       expect(subscription).to be_rejected
     end
@@ -143,7 +157,7 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       it "stops streaming when the session is no longer valid" do
         ActivityNotification.config.action_cable_reauthentication_interval = 60
         subscribe_with_session_key([[test_target.user.id], test_target.user.authenticatable_salt])
-        allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => [[test_target.user.id], "changed salt"] })
+        connection.env['rack.session'].replace(user_session(test_target.user, "changed salt"))
         subscription.instance_exec(&@timers.first.first)
         expect(subscription.streams).to be_empty
       end
@@ -173,10 +187,7 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       end
 
       def subscribe_with_last_request_at(last_request_at)
-        allow_any_instance_of(described_class).to receive(:session).and_return({
-          "warden.user.user.key" => [[test_target.user.id], test_target.user.authenticatable_salt],
-          "warden.user.user.session" => { "last_request_at" => last_request_at }
-        })
+        connect_with_session(user_session(test_target.user).merge("warden.user.user.session" => { "last_request_at" => last_request_at }))
         subscribe(target_params)
       end
 
@@ -196,7 +207,7 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       end
 
       it "successfully subscribes without the last request time as Devise does" do
-        allow_any_instance_of(described_class).to receive(:session).and_return({ "warden.user.user.key" => [[test_target.user.id], test_target.user.authenticatable_salt] })
+        sign_in test_target.user
         subscribe(target_params)
         expect(subscription).not_to be_rejected
       end

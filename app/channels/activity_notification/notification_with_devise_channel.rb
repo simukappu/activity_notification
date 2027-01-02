@@ -7,45 +7,37 @@ class ActivityNotification::NotificationWithDeviseChannel < ActivityNotification
 
     protected
 
-      # Find current signed-in target from Devise session data.
+      # Find current signed-in target with Warden of the connection, as current_user of Devise does for each request.
+      # Warden runs its callbacks, so that Devise and its extensions, such as :timeoutable and :activatable,
+      # two-factor authentication and session limits, reject the session in the same way as HTTP requests.
       # @api protected
       # @param [String] devise_type Class name of authenticated Devise resource
       # @param [Boolean] reauthentication Whether it authenticates the subscriber again after subscribing.
-      #   The inactivity timeout is not checked then, since the session cookie of the connection is not updated by later requests.
+      #   The session is then loaded again without the callbacks, since the session of the connection is not updated by later requests.
+      #   The salt and the activity of the resource are still checked.
       # @return [Object] Current signed-in target
       def find_current_target(devise_type = nil, reauthentication: false)
         devise_type = (devise_type || @target.notification_devise_resource.class.name).to_s
         devise_class = devise_type.to_model_class
-        # Do not call the lookup on classes that are not Devise models
+        # Do not authenticate scopes of classes that are not Devise models
         return nil unless devise_class.respond_to?(:serialize_from_session) && devise_class.respond_to?(:devise_modules)
-        scope = devise_type.to_resource_name
-        key, salt = session["warden.user.#{scope}.key"]
-        # Check the authenticatable salt and the activity of the resource as Devise does for each request,
-        # so that sessions invalidated by password changes or inactive resources are rejected
-        current_resource = devise_class.serialize_from_session(key, salt)
-        return nil unless current_resource&.active_for_authentication?
-        # Check the inactivity timeout of Devise :timeoutable module with the last request time in the session
-        return nil if !reauthentication && current_resource.respond_to?(:timedout?) && current_resource.timedout?(last_request_at(scope))
+        return nil if (warden = self.warden).nil?
+        scope = devise_type.to_resource_name.to_sym
+        current_resource = catch(:warden) do
+          reauthentication ? warden.session_serializer.fetch(scope) : warden.authenticate(scope: scope)
+        end
+        return nil unless current_resource.is_a?(devise_class) && current_resource.active_for_authentication?
         current_resource
       end
 
-      # Returns the last request time stored in the session by Devise :timeoutable module.
+      # Returns Warden of the connection.
+      # Warden is available when the Action Cable server is mounted in the Rails application with Warden middleware.
       # @api protected
-      # @param [String] scope Devise scope of the resource
-      # @return [Time, nil] Last request time
-      def last_request_at(scope)
-        last_request_at = (session["warden.user.#{scope}.session"] || {})["last_request_at"]
-        case last_request_at
-        when Integer then Time.at(last_request_at).utc
-        when String  then Time.parse(last_request_at)
-        end
-      end
-
-      # Get current session from cookies.
-      # @api protected
-      # @return [Hash] Session from cookies
-      def session
-        @session ||= connection.__send__(:cookies).encrypted[Rails.application.config.session_options[:key]]
+      # @return [Warden::Proxy, nil] Warden of the connection
+      def warden
+        warden = connection.env['warden'] if connection.respond_to?(:env)
+        logger.warn("#{self.class.name} rejects subscriptions, since Warden is not available on the Action Cable connection") if warden.nil?
+        warden
       end
 
       # Sets @target instance variable from request parameters.
