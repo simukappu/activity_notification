@@ -123,6 +123,7 @@ describe ActivityNotification::Test::NotificationWithDeviseChannel, type: :chann
       before do
         @timers = []
         allow_any_instance_of(described_class).to receive(:start_periodic_timer) { |_channel, callback, every:| @timers << [callback, every]; double(shutdown: nil) }
+        allow_any_instance_of(ActionCable::Channel::ConnectionStub).to receive(:server).and_return(double)
       end
 
       it "does not start a timer as default" do

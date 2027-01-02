@@ -9,7 +9,8 @@ module ActivityNotification
       # Include PolymorphicHelpers to resolve string extentions
       include PolymorphicHelpers
 
-      prepend_before_action :set_target
+      # Set the target after the callbacks of config.parent_controller, so that authentication of the application runs first
+      before_action :set_target
       before_action :authorize_target_request!
       before_action :set_view_prefixes
       rescue_from ActivityNotification::RecordInvalidError, with: ->(e){ render_unprocessable_entity(e.message) }
@@ -60,12 +61,12 @@ module ActivityNotification
       # Authorizes the request to the target with config.authorize_target_request in the controllers without Devise integration.
       # The controllers with Devise integration authenticate the target with DeviseAuthenticationController#authenticate_target! instead.
       # @api protected
-      # @return [Response] Returns HTTP 403 when config.authorize_target_request returns false
+      # @return [Response] Returns HTTP 403 when config.authorize_target_request is not configured or returns false
       def authorize_target_request!
         return if is_a?(ActivityNotification::DeviseAuthenticationController)
         authorizer = ActivityNotification.config.authorize_target_request
         if authorizer.nil?
-          ActivityNotification.deprecator_warn_once(:authorize_target_request, "#{self.class.name} does not authorize requests to targets since config.authorize_target_request is not configured. The controllers without Devise integration will reject requests unless it is configured in activity_notification 2.8.0. Configure it, e.g. config.authorize_target_request = ->(controller, target) { controller.current_user == target }, or use the :with_devise routing option.")
+          render status: 403, json: error_response(code: 403, message: "Unauthorized target", type: "config.authorize_target_request is not configured")
         elsif !authorizer.call(self, @target)
           render status: 403, json: error_response(code: 403, message: "Unauthorized target")
         end

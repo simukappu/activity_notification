@@ -7,6 +7,14 @@ describe ActivityNotification::NotificationChannel, type: :channel do
   let(:typed_target_param) { "user_id" }
   let(:extra_params)       { {} }
 
+  # The channels without Devise integration reject subscriptions unless config.authorize_target_subscription is configured
+  around do |example|
+    original = ActivityNotification.config.authorize_target_subscription
+    ActivityNotification.config.authorize_target_subscription = ->(channel, target) { true }
+    example.run
+    ActivityNotification.config.authorize_target_subscription = original
+  end
+
   context "with config.authorize_target_subscription" do
     around do |example|
       original_authorizer = ActivityNotification.config.authorize_target_subscription
@@ -35,13 +43,16 @@ describe ActivityNotification::NotificationChannel, type: :channel do
       expect(subscription).not_to be_rejected
     end
 
-    it "shows a deprecation warning when it is not configured" do
+    it "rejects subscription when it is not configured" do
       ActivityNotification.config.authorize_target_subscription = nil
-      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
-      allow(ActivityNotification.deprecator).to receive(:warn)
       subscribe(target_type: target_type, target_id: test_target.id)
-      expect(subscription).not_to be_rejected
-      expect(ActivityNotification.deprecator).to have_received(:warn).with(/config.authorize_target_subscription is not configured/)
+      expect(subscription).to be_rejected
+    end
+
+    it "rejects subscription for a target that does not allow Action Cable broadcasting" do
+      allow_any_instance_of(User).to receive(:notification_action_cable_allowed?).and_return(false)
+      subscribe(target_type: target_type, target_id: test_target.id)
+      expect(subscription).to be_rejected
     end
   end
 

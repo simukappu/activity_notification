@@ -190,7 +190,8 @@ module ActivityNotification
 
     # Returns if the target can create an instance-level subscription to this notifiable through the subscription controllers.
     # An instance-level subscription makes the target receive notifications of this notifiable instance.
-    # This method returns true by default. Override it in your notifiable model to allow only targets that can access the notifiable.
+    # This method returns false by default, so the subscription controllers reject instance-level subscriptions.
+    # Override it in your notifiable model to allow the targets that can access the notifiable.
     #
     # @example Allow only members of the project to subscribe to notifications of its comments
     #   class Comment < ActiveRecord::Base
@@ -205,7 +206,7 @@ module ActivityNotification
     # @param [String] key Key of the subscription
     # @return [Boolean] If the target can create an instance-level subscription to this notifiable
     def instance_subscription_allowed?(target, key = nil)
-      true
+      false
     end
 
     # Returns if publishing WebSocket using ActionCable is allowed for the notifiable from configured field or overridden method.

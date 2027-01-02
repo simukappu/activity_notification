@@ -35,68 +35,61 @@ describe ActivityNotification::Config do
   describe "config.enabled" do
     let(:config) { ActivityNotification::Config.new }
 
-    it "shows a deprecation warning when it is set false" do
-      expect(ActivityNotification.deprecator).to receive(:warn).with(/config.enabled has no effect/)
-      config.enabled = false
-      expect(config.enabled).to eq(false)
+    it "raises ActivityNotification::ConfigError when it is set false" do
+      expect { config.enabled = false }.to raise_error(ActivityNotification::ConfigError, /config.enabled has no effect/)
     end
 
-    it "shows no deprecation warning when it is set true" do
-      expect(ActivityNotification.deprecator).not_to receive(:warn)
+    it "accepts true" do
       config.enabled = true
       expect(config.enabled).to eq(true)
     end
   end
 
-  describe "config.restrict_api_response_fields" do
+  describe "defaults of secure configuration" do
     let(:config) { ActivityNotification::Config.new }
 
-    before do
-      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
-    end
-
-    it "returns false and shows a deprecation warning once when it is not configured" do
-      expect(ActivityNotification.deprecator).to receive(:warn).with(/config.restrict_api_response_fields is not configured/).once
-      expect(config.restrict_api_response_fields).to eq(false)
-      expect(config.restrict_api_response_fields).to eq(false)
-    end
-
-    it "shows no deprecation warning when it is configured" do
-      expect(ActivityNotification.deprecator).not_to receive(:warn)
-      config.restrict_api_response_fields = false
-      expect(config.restrict_api_response_fields).to eq(false)
-      config.restrict_api_response_fields = true
+    it "restricts API response fields" do
       expect(config.restrict_api_response_fields).to eq(true)
+    end
+
+    it "limits group members embedded in API responses" do
+      expect(config.api_group_members_limit).to eq(10)
+    end
+
+    it "authenticates subscribers of Devise channels again every 300 seconds" do
+      expect(config.action_cable_reauthentication_interval).to eq(300)
+    end
+
+    it "configures no authorization of requests and subscriptions without Devise" do
+      expect(config.authorize_target_request).to be_nil
+      expect(config.authorize_target_subscription).to be_nil
     end
   end
 
   describe "config.composite_key_delimiter" do
     let(:config) { ActivityNotification::Config.new }
 
-    it "shows a deprecation warning for a delimiter that can occur in class names with dynamoid ORM" do
+    it "raises ActivityNotification::ConfigError for a delimiter that can occur in class names with dynamoid ORM" do
       config.orm = :dynamoid
-      expect(ActivityNotification.deprecator).to receive(:warn).with(/can occur in class names/).twice
-      config.composite_key_delimiter = ':'
-      config.composite_key_delimiter = ''
-      expect(config.composite_key_delimiter).to eq('')
+      expect { config.composite_key_delimiter = ':' }.to raise_error(ActivityNotification::ConfigError, /can occur in class names/)
+      expect { config.composite_key_delimiter = '' }.to raise_error(ActivityNotification::ConfigError, /can occur in class names/)
     end
 
-    it "shows a deprecation warning when dynamoid ORM is set after such a delimiter" do
+    it "raises ActivityNotification::ConfigError when dynamoid ORM is set after such a delimiter" do
       config.composite_key_delimiter = '_'
-      expect(ActivityNotification.deprecator).to receive(:warn).with(/can occur in class names/)
-      config.orm = :dynamoid
+      expect { config.orm = :dynamoid }.to raise_error(ActivityNotification::ConfigError, /can occur in class names/)
     end
 
-    it "shows no deprecation warning for a delimiter that does not occur in class names" do
+    it "accepts a delimiter that does not occur in class names with dynamoid ORM" do
       config.orm = :dynamoid
-      expect(ActivityNotification.deprecator).not_to receive(:warn)
       config.composite_key_delimiter = '|'
+      expect(config.composite_key_delimiter).to eq('|')
     end
 
-    it "shows no deprecation warning with other ORMs" do
+    it "accepts any delimiter with other ORMs" do
       config.orm = :active_record
-      expect(ActivityNotification.deprecator).not_to receive(:warn)
       config.composite_key_delimiter = ':'
+      expect(config.composite_key_delimiter).to eq(':')
     end
   end
 

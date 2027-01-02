@@ -411,8 +411,8 @@ shared_examples_for :notifiable do
     end
 
     describe "#instance_subscription_allowed?" do
-      it "returns true as default" do
-        expect(test_instance.instance_subscription_allowed?(test_target, 'dummy_key')).to be_truthy
+      it "returns false as default" do
+        expect(test_instance.instance_subscription_allowed?(test_target, 'dummy_key')).to be_falsey
       end
     end
 

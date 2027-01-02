@@ -201,6 +201,24 @@ shared_examples_for :subscriptions_api_controller do
         expect(target_json).not_to include("email")
       end
     end
+
+    context "with config.restrict_api_response_fields disabled" do
+      around do |example|
+        original = ActivityNotification.config.restrict_api_response_fields
+        ActivityNotification.config.restrict_api_response_fields = false
+        example.run
+        ActivityNotification.config.restrict_api_response_fields = original
+      end
+
+      before do
+        create(:subscription, target: test_target, key: 'test_subscription_key')
+        get_with_compatibility :index, target_params.merge({ typed_target_param => test_target }), valid_session
+      end
+
+      it "embeds all columns of the target in configured subscriptions" do
+        expect(response_json["subscriptions"].first["target"]).to include("email")
+      end
+    end
   end
 
   describe "POST #create" do
@@ -251,30 +269,13 @@ shared_examples_for :subscriptions_api_controller do
           }), valid_session
       end
 
-      it "creates new instance-level subscription for an existing notifiable" do
+      it "creates new instance-level subscription for an existing notifiable that allows it" do
         article = create(:article)
         post_with_notifiable("Article", article.id.to_s)
         expect(response.status).to eq(201)
         expect(test_target.subscriptions.reload.first.notifiable).to eq(article)
       end
 
-      it "shows a deprecation warning when instance_subscription_allowed? of the notifiable is not defined" do
-        ActivityNotification.instance_variable_set(:@warned_deprecations, {})
-        allow(ActivityNotification.deprecator).to receive(:warn)
-        post_with_notifiable("Article", create(:article).id.to_s)
-        expect(ActivityNotification.deprecator).to have_received(:warn).with(/Article#instance_subscription_allowed\? is not defined/)
-      end
-
-      it "shows no deprecation warning when instance_subscription_allowed? of the notifiable is defined" do
-        ActivityNotification.instance_variable_set(:@warned_deprecations, {})
-        Article.class_eval { def instance_subscription_allowed?(target, key = nil); true; end }
-        allow(ActivityNotification.deprecator).to receive(:warn)
-        post_with_notifiable("Article", create(:article).id.to_s)
-        expect(response.status).to eq(201)
-        expect(ActivityNotification.deprecator).not_to have_received(:warn).with(/instance_subscription_allowed/)
-      ensure
-        Article.send(:remove_method, :instance_subscription_allowed?)
-      end
 
       it "returns 422 for a notifiable that does not exist" do
         post_with_notifiable("Article", "0")

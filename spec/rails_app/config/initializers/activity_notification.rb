@@ -97,4 +97,9 @@ ActivityNotification.configure do |config|
   # See https://github.com/simukappu/activity_notification/issues/155 for more details.
   config.rescue_optional_target_errors = true
 
+  # Allow the controllers without Devise integration to serve only the signed-in user's own notifications and subscriptions
+  config.authorize_target_request = ->(controller, target) {
+    controller.respond_to?(:current_user) && controller.current_user.present? && target.authenticated_with_devise?(controller.current_user)
+  }
+
 end

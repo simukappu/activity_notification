@@ -148,7 +148,7 @@ module ActivityNotification
     # @overload authorize_target_request=(value)
     #   Sets proc to authorize requests to the controllers without Devise integration (NotificationsController, SubscriptionsController and their API controllers).
     #   The proc is called with the controller instance and the target of the request, and the request is rejected with HTTP 403 unless it returns true.
-    #   The controllers show a deprecation warning when it is not configured, and will reject requests in activity_notification 2.8.0.
+    #   The controllers reject every request with HTTP 403 when it is not configured.
     #   @example Allow only the signed-in user to access the user's own notifications
     #     config.authorize_target_request = ->(controller, target) { controller.current_user == target }
     #   @param [Proc, nil] authorize_target_request The new authorize_target_request
@@ -161,7 +161,7 @@ module ActivityNotification
     # @overload authorize_target_subscription=(value)
     #   Sets proc to authorize subscriptions to the Action Cable channels without Devise integration (NotificationChannel and NotificationApiChannel).
     #   The proc is called with the channel instance and the target of the subscription, and the subscription is rejected unless it returns true.
-    #   The channels show a deprecation warning when it is not configured, and will reject subscriptions in activity_notification 2.8.0.
+    #   The channels reject every subscription when it is not configured.
     #   @example Allow only the user identified by the connection to subscribe to the user's own notifications
     #     config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
     #   @param [Proc, nil] authorize_target_subscription The new authorize_target_subscription
@@ -174,7 +174,7 @@ module ActivityNotification
     # @overload action_cable_reauthentication_interval=(value)
     #   Sets interval in seconds to authenticate subscribers of the Action Cable channels with Devise integration (NotificationWithDeviseChannel and NotificationApiWithDeviseChannel) again.
     #   The channels stop streaming to subscribers whose session or token is no longer valid, e.g. after signing out or a password change.
-    #   Set nil to authenticate them only when they subscribe. Default value is nil, and the default will change in activity_notification 2.8.0.
+    #   Set nil to authenticate them only when they subscribe. Default value is 300.
     #   Note that NotificationApiWithDeviseChannel stops streaming when the token is changed, e.g. with change_headers_on_each_request option of Devise Token Auth.
     #   @param [Integer, nil] action_cable_reauthentication_interval The new action_cable_reauthentication_interval
     #   @return [Integer, nil] Interval in seconds to authenticate subscribers again.
@@ -275,16 +275,16 @@ module ActivityNotification
     #   Returns whether the REST API and the Action Cable API channel restrict embedded associated records to their id and printable_* method values
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
     # @overload restrict_api_response_fields=(value)
-    #   Sets whether the REST API and the Action Cable API channel restrict embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. Stored copies of associated records with config.store_with_associated_records are removed from the JSON too. This is an opt-in hardening option to avoid exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). It is disabled by default to preserve the existing response shape, and the default will change to true in activity_notification 2.8.0.
+    #   Sets whether the REST API and the Action Cable API channel restrict embedded associated records (target, notifiable, notifier, group, group members and subscription target) in JSON responses to their id and printable_* method values instead of all database columns. Stored copies of associated records with config.store_with_associated_records are removed from the JSON too. This avoids exposing columns the frontend does not need (e.g. authentication identifiers on an associated user record). Default value is true. Set false to embed all columns of associated records.
     #   @param [Boolean] restrict_api_response_fields The new restrict_api_response_fields
     #   @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
-    attr_writer :restrict_api_response_fields
+    attr_accessor :restrict_api_response_fields
 
     # @overload api_group_members_limit
     #   Returns maximum number of group members embedded in each notification of the REST API and the Action Cable API channel
     #   @return [Integer, nil] Maximum number of embedded group members.
     # @overload api_group_members_limit=(value)
-    #   Sets maximum number of group members embedded in each notification of the REST API and the Action Cable API channel. The latest group members are embedded up to this value. Set nil to embed all group members. Default value is nil, and the default will change in activity_notification 2.8.0.
+    #   Sets maximum number of group members embedded in each notification of the REST API and the Action Cable API channel. The latest group members are embedded up to this value. Set nil to embed all group members. Default value is 10.
     #   @param [Integer, nil] api_group_members_limit The new api_group_members_limit
     #   @return [Integer, nil] Maximum number of embedded group members.
     attr_accessor :api_group_members_limit
@@ -321,7 +321,7 @@ module ActivityNotification
       @parent_channel                           = 'ActionCable::Channel::Base'
       @authorize_target_request                 = nil
       @authorize_target_subscription            = nil
-      @action_cable_reauthentication_interval   = nil
+      @action_cable_reauthentication_interval   = 300
       @mailer_templates_dir                     = 'activity_notification/mailer'
       @opened_index_limit                       = 10
       @active_job_queue                         = :activity_notification
@@ -333,8 +333,8 @@ module ActivityNotification
       @notification_channel_prefix              = 'activity_notification_channel'
       @notification_api_channel_prefix          = 'activity_notification_api_channel'
       @rescue_optional_target_errors            = true
-      @restrict_api_response_fields             = nil
-      @api_group_members_limit                  = nil
+      @restrict_api_response_fields             = true
+      @api_group_members_limit                  = 10
       @max_index_limit                          = 1000
     end
 
@@ -343,37 +343,29 @@ module ActivityNotification
     # @return [Symbol] ORM name for ActivityNotification (:active_record, :mongoid or :dynamodb).
     def orm=(orm)
       @orm = orm.to_sym
-      warn_unsafe_composite_key_delimiter
-    end
-
-    # Returns whether the REST API and the Action Cable API channel restrict embedded associated records to their id and printable_* method values.
-    # Shows a deprecation warning when it is not configured, since the default will change from false to true in activity_notification 2.8.0.
-    # @return [Boolean] Whether the REST API restricts embedded associated records to their id and printable_* method values.
-    def restrict_api_response_fields
-      if @restrict_api_response_fields.nil?
-        ActivityNotification.deprecator_warn_once(:restrict_api_response_fields, "config.restrict_api_response_fields is not configured. Its default value will change from false to true in activity_notification 2.8.0, which restricts associated records embedded in API responses to their id and printable_* method values. Set it true or false explicitly in your initializer.")
-      end
-      !!@restrict_api_response_fields
+      validate_composite_key_delimiter
     end
 
     # Sets whether ActivityNotification is enabled.
-    # This option is deprecated and has no effect. Setting it false shows a deprecation warning.
+    # This option is deprecated and has no effect. Setting it false raises ActivityNotification::ConfigError.
     # @param [Boolean] enabled The new enabled
     # @return [Boolean] Whether ActivityNotification is enabled.
+    # @raise [ActivityNotification::ConfigError] When it is set false
     def enabled=(enabled)
       unless enabled
-        ActivityNotification.deprecator.warn("config.enabled has no effect, and setting it false does not turn off activity_notification. Remove config.enabled from your initializer. Setting it false will raise ActivityNotification::ConfigError in activity_notification 2.8.0.")
+        raise ActivityNotification::ConfigError, "config.enabled has no effect, and setting it false does not turn off activity_notification. Remove config.enabled from your initializer."
       end
       @enabled = enabled
     end
 
     # Sets delimiter of composite key for DynamoDB.
-    # A delimiter that can occur in class names shows a deprecation warning with Dynamoid ORM.
+    # A delimiter that can occur in class names raises ActivityNotification::ConfigError with Dynamoid ORM.
     # @param [String] composite_key_delimiter The new delimiter of composite key for DynamoDB
     # @return [String] Delimiter of composite key for DynamoDB.
+    # @raise [ActivityNotification::ConfigError] When the delimiter can occur in class names with Dynamoid ORM
     def composite_key_delimiter=(composite_key_delimiter)
       @composite_key_delimiter = composite_key_delimiter
-      warn_unsafe_composite_key_delimiter
+      validate_composite_key_delimiter
     end
 
     # Sets whether activity_notification stores notification records including associated records like target and notifiable.
@@ -385,14 +377,15 @@ module ActivityNotification
       @store_with_associated_records = store_with_associated_records
     end
 
-    # Shows a deprecation warning when the delimiter of composite key can occur in class names with Dynamoid ORM.
+    # Raises ActivityNotification::ConfigError when the delimiter of composite key can occur in class names with Dynamoid ORM.
     # Such a delimiter can make composite keys of namespaced models resolve to other models, e.g. 'Team::Member:1' with ':' to Team 1.
     # @return [void]
-    def warn_unsafe_composite_key_delimiter
+    # @raise [ActivityNotification::ConfigError] When the delimiter can occur in class names with Dynamoid ORM
+    def validate_composite_key_delimiter
       return unless @orm == :dynamoid && (@composite_key_delimiter.to_s.empty? || @composite_key_delimiter.to_s.match?(/\A[A-Za-z0-9_:]+\z/))
-      ActivityNotification.deprecator.warn("config.composite_key_delimiter #{@composite_key_delimiter.inspect} can occur in class names, which can make composite keys of namespaced models resolve to other models with Dynamoid ORM. Use a delimiter such as '#' (default). It will raise ActivityNotification::ConfigError in activity_notification 2.8.0.")
+      raise ActivityNotification::ConfigError, "config.composite_key_delimiter #{@composite_key_delimiter.inspect} can occur in class names, which can make composite keys of namespaced models resolve to other models with Dynamoid ORM. Use a delimiter such as '#' (default)."
     end
-    private :warn_unsafe_composite_key_delimiter
+    private :validate_composite_key_delimiter
 
     # Returns default email subscription value to use when the subscription record does not configured
     # @return [Boolean] Default email subscription value to use when the subscription record does not configured.

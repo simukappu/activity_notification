@@ -25,7 +25,8 @@ describe ActivityNotification::OptionalTarget::ActionCableApiChannel do
   describe "#format_message" do
     let(:notification) { create(:notification, notifier: create(:user)) }
 
-    it "embeds all columns of associated records by default" do
+    it "embeds all columns of associated records with config.restrict_api_response_fields disabled" do
+      allow(ActivityNotification.config).to receive(:restrict_api_response_fields).and_return(false)
       notification_json = test_instance.format_message(notification)[:notification].with_indifferent_access
       expect(notification_json[:target]).to include("email")
       expect(notification_json[:notifier]).to include("email")

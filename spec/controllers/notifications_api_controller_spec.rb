@@ -7,6 +7,14 @@ describe ActivityNotification::NotificationsApiController, type: :controller do
   let(:extra_params)       { {} }
   let(:valid_session)      {}
 
+  # The controllers without Devise integration reject requests unless config.authorize_target_request is configured
+  around do |example|
+    original = ActivityNotification.config.authorize_target_request
+    ActivityNotification.config.authorize_target_request = ->(controller, target) { true }
+    example.run
+    ActivityNotification.config.authorize_target_request = original
+  end
+
   it_behaves_like :notifications_api_controller
 
   context "with config.authorize_target_request" do
@@ -31,13 +39,11 @@ describe ActivityNotification::NotificationsApiController, type: :controller do
       expect(response.status).to eq(200)
     end
 
-    it "shows a deprecation warning when it is not configured" do
+    it "returns 403 when it is not configured" do
       ActivityNotification.config.authorize_target_request = nil
-      ActivityNotification.instance_variable_set(:@warned_deprecations, {})
-      allow(ActivityNotification.deprecator).to receive(:warn)
       get_with_compatibility :index, { target_type: target_type, typed_target_param => test_target }, valid_session
-      expect(response.status).to eq(200)
-      expect(ActivityNotification.deprecator).to have_received(:warn).with(/config.authorize_target_request is not configured/)
+      expect(response.status).to eq(403)
+      expect(JSON.parse(response.body)["error"]["type"]).to eq("config.authorize_target_request is not configured")
     end
   end
 

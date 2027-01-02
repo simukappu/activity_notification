@@ -106,23 +106,23 @@ ActivityNotification.configure do |config|
   # Configure if activity_notification publishes WebSocket notifications using ActionCable only to authenticated target with Devise.
   # Note that you can configure them for each model by acts_as roles.
   # Set true when you want to use Device integration with WebSocket subscription using ActionCable as default.
-  # Without Devise integration, NotificationChannel and NotificationApiChannel do not authenticate subscribers,
-  # and any client that can open an ActionCable connection can subscribe to the notifications of any target.
+  # Without Devise integration, NotificationChannel and NotificationApiChannel authorize subscribers with config.authorize_target_subscription.
   config.action_cable_with_devise = false
 
   # Configure how the controllers without Devise integration authorize requests to targets.
   # The proc is called with the controller and the target, and the request is rejected with HTTP 403 unless it returns true.
-  # The controllers show a deprecation warning when it is not configured, and will reject requests in activity_notification 2.8.0.
+  # The controllers reject every request when it is not configured. Use the :with_devise routing option instead to authenticate targets with Devise.
   # config.authorize_target_request = ->(controller, target) { controller.current_user == target }
 
   # Configure how the Action Cable channels without Devise integration authorize subscriptions to targets.
   # The proc is called with the channel and the target, and the subscription is rejected unless it returns true.
-  # The channels show a deprecation warning when it is not configured, and will reject subscriptions in activity_notification 2.8.0.
+  # The channels reject every subscription when it is not configured. Use action_cable_with_devise option instead to authenticate targets with Devise.
   # config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
 
   # Configure interval in seconds to authenticate subscribers of the ActionCable channels with Devise integration again.
   # The channels stop streaming to subscribers whose session or token is no longer valid. Set nil to authenticate them only when they subscribe.
-  # Default value is nil, and the default will change in activity_notification 2.8.0.
+  # Note that NotificationApiWithDeviseChannel stops streaming when the token is changed, e.g. with change_headers_on_each_request option of Devise Token Auth.
+  # Default value is 300.
   # config.action_cable_reauthentication_interval = 300
 
   # Configure notification channel prefix for ActionCable.
@@ -141,14 +141,13 @@ ActivityNotification.configure do |config|
   # instead of all database columns, to avoid exposing columns the frontend does not need.
   # Stored copies of associated records with store_with_associated_records are removed too.
   # Note that authentication and authorization of the REST API is still the responsibility of
-  # your application (see the :with_devise routing option). Default value is false,
-  # and this generated initializer enables it. The default will change to true in activity_notification 2.8.0.
-  config.restrict_api_response_fields = true
+  # your application (see the :with_devise routing option). Default value is true.
+  # config.restrict_api_response_fields = true
 
   # Configure maximum number of group members embedded in each notification of the REST API and the Action Cable API channel.
   # The latest group members are embedded up to this value. Set nil to embed all group members.
-  # Default value is nil, and the default will change in activity_notification 2.8.0.
-  config.api_group_members_limit = 10
+  # Default value is 10.
+  # config.api_group_members_limit = 10
 
   # Configure maximum number of records that notification and subscription index actions of the controllers return.
   # The limit request parameter is capped by this value, and this value is used when the limit parameter is not specified.

@@ -117,6 +117,7 @@ describe ActivityNotification::NotificationApiWithDeviseChannel, type: :channel 
       sign_in test_target.user
       @timers = []
       allow_any_instance_of(described_class).to receive(:start_periodic_timer) { |_channel, callback, every:| @timers << [callback, every]; double(shutdown: nil) }
+      allow_any_instance_of(ActionCable::Channel::ConnectionStub).to receive(:server).and_return(double)
       subscribe(target_params.merge(@auth_headers))
     end
 

@@ -11,7 +11,7 @@
 *activity_notification* supports Rails 7.0+ with [ActiveRecord](https://guides.rubyonrails.org/active_record_basics.html), [Mongoid](https://mongoid.org) and [Dynamoid](https://github.com/Dynamoid/dynamoid) ORM. It is tested for [MySQL](https://www.mysql.com), [PostgreSQL](https://www.postgresql.org), [SQLite3](https://www.sqlite.org) with ActiveRecord, [MongoDB](https://www.mongodb.com) with Mongoid and [Amazon DynamoDB](https://aws.amazon.com/dynamodb) with Dynamoid v3.11.0+. If you are using Rails 5 or Rails 6, use [v2.3.3](https://rubygems.org/gems/activity_notification/versions/2.3.3) or older version of *activity_notification*.
 
 > [!IMPORTANT]
-> v2.8.0 is planned to include breaking changes that make the default configuration secure, and v2.7.6 shows deprecation warnings for some of them. See [Upcoming Changes in v2.8.0](/docs/Upgrade-to-2.8.md) to prepare your application.
+> v2.8.0 includes breaking changes that make the default configuration secure. See [Upgrade Guide: v2.7.x → v2.8.0](/docs/Upgrade-to-2.8.md) before you upgrade.
 
 
 ## About

@@ -22,6 +22,12 @@ module ArticleModel
       dependent_notifications: :delete_all
 
     acts_as_notification_group printable_name: ->(article) { "article \"#{article.title}\"" }
+
+    # Articles and comments of this example application are public, so every target can subscribe to their notifications.
+    # Define it in the class, since acts_as_notifiable includes Notifiable after this module.
+    def instance_subscription_allowed?(target, key = nil)
+      true
+    end
   end
 
   def author?(user)

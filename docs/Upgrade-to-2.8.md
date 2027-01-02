@@ -1,59 +1,69 @@
-# Upcoming Changes in v2.8.0
+# Upgrade Guide: v2.7.x → v2.8.0
 
-v2.8.0 is planned to include the following breaking changes to make the default configuration secure. They are not released yet, and the details may change before the release. v2.7.6 shows deprecation warnings for some of them, so that you can prepare with v2.7.x.
+v2.8.0 makes the default configuration secure. This guide lists the breaking changes that need action, and then the new features that you configure only when you use them.
 
-## Controllers and channels without Devise integration
+Upgrade to the latest v2.7.x first, and fix the deprecation warnings that it shows. Most of the changes below were shown as deprecation warnings in v2.7.6.
 
-The controllers and Action Cable channels without Devise integration (*NotificationsController*, *SubscriptionsController*, their API controllers, *NotificationChannel* and *NotificationApiChannel*) do not check that the requester is the target. v2.8.0 will make them reject requests and subscriptions unless *config.authorize_target_request* and *config.authorize_target_subscription* are configured.
+## Breaking changes
 
-v2.7.6 adds these options and shows deprecation warnings when they are not configured. Configure them in your initializer, or use the *:with_devise* routing option and *action_cable_with_devise* option:
+### Controllers and channels without Devise integration
+
+The controllers and Action Cable channels without Devise integration (*NotificationsController*, *SubscriptionsController*, their API controllers, *NotificationChannel* and *NotificationApiChannel*) do not check that the requester is the target. They now reject every request and subscription unless *config.authorize_target_request* and *config.authorize_target_subscription* are configured. The controllers return HTTP 403 with "config.authorize_target_request is not configured" in the error type.
+
+Configure them in your initializer, or use the *:with_devise* routing option and *action_cable_with_devise* option:
 
 ```ruby
 config.authorize_target_request = ->(controller, target) { controller.current_user == target }
 config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }
 ```
 
-If your application already authorizes them in another way, such as in *config.parent_controller*, configure the options to return true explicitly to keep the current behavior, e.g. *config.authorize_target_request = ->(controller, target) { true }*.
+If your application already authorizes them in another way, such as in *config.parent_controller*, configure the options to return true explicitly to keep the behavior of v2.7.x, e.g. *config.authorize_target_request = ->(controller, target) { true }*.
 
 See [Authorizing requests without Devise](Functions.md#authorizing-requests-without-devise) and [Subscribing notifications from channels](Functions.md#subscribing-notifications-from-channels).
 
-## Order of setting the target in controllers
+### Order of setting the target in controllers
 
-The controllers set the target from request parameters before the callbacks of *config.parent_controller* run. v2.8.0 will set the target after them, so that your authentication runs first. Callbacks in your parent controller will not be able to read *@target*. Move authorization of the target in such callbacks to *config.authorize_target_request*, which runs after the target is set in both versions.
+The controllers set the target from request parameters after the callbacks of *config.parent_controller*, so that your authentication runs first. Callbacks in your parent controller can no longer read *@target*. Move authorization of the target in such callbacks to *config.authorize_target_request*, which runs after the target is set.
 
-## Action Cable channels while broadcasting is disabled
+The controllers with Devise integration still authenticate the Devise resource and the target before the callbacks of *config.parent_controller*.
 
-The Action Cable channels accept subscriptions even when broadcasting with Action Cable is disabled. v2.8.0 will reject subscriptions for targets that do not allow Action Cable broadcasting.
+### Action Cable channels for targets without broadcasting
 
-If your application does not use the channels, you can reject their subscriptions with *config.parent_channel* already. See [Subscribing notifications from channels](Functions.md#subscribing-notifications-from-channels).
+The Action Cable channels reject subscriptions for targets that do not allow Action Cable broadcasting with *config.action_cable_enabled*, *config.action_cable_api_enabled* or *action_cable_allowed* option of *acts_as_target*, since nothing is broadcasted to them. The channels check the setting of the class of the loaded target record.
 
-## Default of config.restrict_api_response_fields
+### Default of config.restrict_api_response_fields
 
-The default value of *config.restrict_api_response_fields* will change from false to true. The REST API and the Action Cable API channel will embed associated records with only their id and printable_* method values.
+*config.restrict_api_response_fields* defaults to true. The REST API and the Action Cable API channel embed associated records with only their id and printable_* method values. Set it false to embed all columns of associated records as in v2.7.x.
 
-v2.7.6 shows a deprecation warning when the option is not configured. Set it true or false explicitly in your initializer.
+### Default of config.api_group_members_limit
 
-## Instance-level subscriptions from the subscription controllers
+*config.api_group_members_limit* defaults to 10. The REST API and the Action Cable API channel embed the latest 10 group members in each notification. Set nil to embed all group members as in v2.7.x.
 
-The subscription controllers will reject instance-level subscriptions unless the notifiable model defines *instance_subscription_allowed?(target, key)*.
+### Default of config.action_cable_reauthentication_interval
 
-v2.7.6 shows a deprecation warning when the method is not defined. Define it in your notifiable models that accept instance-level subscriptions. See [Instance-level subscriptions](Functions.md#instance-level-subscriptions).
+*config.action_cable_reauthentication_interval* defaults to 300. The Action Cable channels with Devise integration check the session or the token of subscribers every 300 seconds, and stop streaming to subscribers who signed out or whose token expired.
 
-## Default of config.api_group_members_limit
+If you use *change_headers_on_each_request* option of Devise Token Auth, make your client subscribe again with the new token, or set nil to check the token only when subscribing as in v2.7.x.
 
-*config.api_group_members_limit* will have a default value, so that the REST API and the Action Cable API channel embed a limited number of the latest group members in each notification.
+### Instance-level subscriptions from the subscription controllers
 
-v2.7.6 adds the option with nil (no limit) as the default. Set it explicitly in your initializer.
+*Notifiable#instance_subscription_allowed?* returns false by default, so the subscription controllers reject instance-level subscriptions with HTTP 422. Define it in your notifiable models that accept instance-level subscriptions:
 
-## Default of config.action_cable_reauthentication_interval
+```ruby
+class Article < ActiveRecord::Base
+  acts_as_notifiable :users, targets: ->(article, key) { article.project.members }
 
-*config.action_cable_reauthentication_interval* will have a default value, so that the Action Cable channels with Devise integration check the session or the token of subscribers again periodically, and stop streaming to subscribers who signed out or whose token expired.
+  def instance_subscription_allowed?(target, key = nil)
+    project.members.include?(target)
+  end
+end
+```
 
-v2.7.6 adds the option with nil (check only when subscribing) as the default. Set it explicitly in your initializer. If you use *change_headers_on_each_request* option of Devise Token Auth, make your client subscribe again with the new token, or set nil to keep the current behavior.
+Instance-level subscriptions created with *create_subscription* of targets in your application code are not affected. See [Instance-level subscriptions](Functions.md#instance-level-subscriptions).
 
-## Configuration errors
+### Configuration errors
 
-The following settings show deprecation warnings in v2.7.6 and will raise *ActivityNotification::ConfigError* in v2.8.0:
+The following settings raise *ActivityNotification::ConfigError*:
 
 * *config.enabled = false*. The option has no effect. Remove it from your initializer.
-* *config.composite_key_delimiter* that can occur in class names, such as ':', with Dynamoid ORM. Use a delimiter such as '#' (default).
+* *config.composite_key_delimiter* that can occur in class names, such as ':', with Dynamoid ORM. Use a delimiter such as '#' (default). Stored keys with such a delimiter need to be rewritten.

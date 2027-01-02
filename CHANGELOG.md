@@ -1,3 +1,19 @@
+## 2.8.0 / Unreleased
+[Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.6...v2.8.0)
+
+Breaking Changes:
+
+* Reject requests to the controllers and subscriptions to the channels without Devise integration unless `config.authorize_target_request` and `config.authorize_target_subscription` are configured. See the [Upgrade Guide](docs/Upgrade-to-2.8.md)
+* Set the target after the callbacks of `config.parent_controller` in the controllers without Devise integration, so that the callbacks can no longer read `@target`
+* Reject Action Cable channel subscriptions for targets that do not allow Action Cable broadcasting
+* Change defaults of `config.restrict_api_response_fields` to true, `config.api_group_members_limit` to 10 and `config.action_cable_reauthentication_interval` to 300
+* Reject instance-level subscriptions from the subscription controllers unless the notifiable defines `instance_subscription_allowed?`, which returns false by default
+* Raise `ActivityNotification::ConfigError` for `config.enabled = false` and for `config.composite_key_delimiter` that can occur in class names with Dynamoid ORM
+
+Bug Fixes:
+
+* Return `id` of Mongoid models serialized with `only: [:id]`, such as group members embedded in API responses with `config.restrict_api_response_fields`
+
 ## 2.7.6 / 2027-01-01
 [Full Changelog](http://github.com/simukappu/activity_notification/compare/v2.7.5...v2.7.6)
 

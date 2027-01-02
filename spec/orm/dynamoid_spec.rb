@@ -181,6 +181,13 @@ if ActivityNotification.config.orm == :dynamoid
   describe Dynamoid::Criteria::Chain do
     let(:chain) { ActivityNotification::Notification.scan_index_forward(true) }
 
+    context "serializable_hash" do
+      it "returns array of serializable hashes of the records" do
+        notification = create(:notification)
+        expect(chain.serializable_hash(only: [:id])).to eq([{ "id" => notification.id }])
+      end
+    end
+
     it "is a Dynamoid::Criteria::None" do
       expect(chain).to be_a(Dynamoid::Criteria::Chain)
     end

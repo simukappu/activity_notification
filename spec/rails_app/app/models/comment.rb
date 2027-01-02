@@ -51,6 +51,12 @@ module CommentModel
       optional_targets: optional_targets
 
     acts_as_group
+
+    # Articles and comments of this example application are public, so every target can subscribe to their notifications.
+    # Define it in the class, since acts_as_notifiable includes Notifiable after this module.
+    def instance_subscription_allowed?(target, key = nil)
+      true
+    end
   end
 
   def article_notifiable_path

@@ -29,6 +29,8 @@ if defined?(ActionCable)
         @target = params[:target_id].present? ?
           target_class.find_by!(id: params[:target_id]) :
           target_class.find_by!(id: params["#{target_type.to_s.to_resource_name.rpartition('/').last}_id"])
+        # Reject subscriptions for targets that do not allow Action Cable broadcasting, since nothing is broadcasted to them
+        reject and return unless @target.notification_action_cable_allowed?
         rescue
         reject
       end
@@ -47,7 +49,8 @@ if defined?(ActionCable)
       # @return [void]
       def start_reauthentication_timer
         interval = ActivityNotification.config.action_cable_reauthentication_interval
-        return if interval.nil? || subscription_rejected? || @target.nil?
+        # Connection stubs of ActionCable::Channel::TestCase have no server in Rails 7.0
+        return if interval.nil? || subscription_rejected? || @target.nil? || !connection.respond_to?(:server)
         active_periodic_timers << start_periodic_timer(-> { reauthenticate_target! }, every: interval)
       end
 
@@ -65,14 +68,10 @@ if defined?(ActionCable)
 
       # Authorize the subscription to the target with config.authorize_target_subscription
       # @api protected
-      # @return [Response] Returns rejected when config.authorize_target_subscription returns false
+      # @return [Response] Returns rejected when config.authorize_target_subscription is not configured or returns false
       def authorize_target_subscription!
         authorizer = ActivityNotification.config.authorize_target_subscription
-        if authorizer.nil?
-          ActivityNotification.deprecator_warn_once(:authorize_target_subscription, "#{self.class.name} does not authorize subscriptions to targets since config.authorize_target_subscription is not configured. The channels without Devise integration will reject subscriptions unless it is configured in activity_notification 2.8.0. Configure it, e.g. config.authorize_target_subscription = ->(channel, target) { channel.connection.current_user == target }, or use action_cable_with_devise option.")
-        elsif !authorizer.call(self, @target)
-          reject
-        end
+        reject if authorizer.nil? || !authorizer.call(self, @target)
       rescue
         reject
       end
