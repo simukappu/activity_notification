@@ -53,12 +53,15 @@ ActiveRecord::Schema.define(version: 2019_12_01_000000) do
     t.integer "notifier_id"
     t.text "parameters"
     t.datetime "opened_at"
+    t.string "event_key"
+    t.bigint "event_version"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["group_owner_id"], name: "index_notifications_on_group_owner_id"
     t.index ["group_type", "group_id"], name: "index_notifications_on_group_type_and_group_id"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable_type_and_notifiable_id"
     t.index ["notifier_type", "notifier_id"], name: "index_notifications_on_notifier_type_and_notifier_id"
+    t.index ["target_type", "target_id", "event_key"], name: "index_notifications_on_target_and_event_key", unique: true
     t.index ["target_type", "target_id"], name: "index_notifications_on_target_type_and_target_id"
   end
 

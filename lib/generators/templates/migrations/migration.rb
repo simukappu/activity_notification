@@ -11,9 +11,12 @@ class <%= @migration_name %> < ActiveRecord::Migration<%= "[#{Rails.version.to_f
       t.belongs_to :notifier,   polymorphic: true, index: true
       t.text       :parameters
       t.datetime   :opened_at
+      t.string     :event_key
+      t.bigint     :event_version
 
       t.timestamps null: false
-    end<% else %># create_table :notifications do |t|
+    end
+    add_index :notifications, [:target_type, :target_id, :event_key], unique: true, name: 'index_notifications_on_target_and_event_key', length: { target_type: 191, event_key: 191 }<% else %># create_table :notifications do |t|
     #   t.belongs_to :target,     polymorphic: true, index: true, null: false
     #   t.belongs_to :notifiable, polymorphic: true, index: true, null: false
     #   t.string     :key,                                        null: false
@@ -22,9 +25,12 @@ class <%= @migration_name %> < ActiveRecord::Migration<%= "[#{Rails.version.to_f
     #   t.belongs_to :notifier,   polymorphic: true, index: true
     #   t.text       :parameters
     #   t.datetime   :opened_at
+    #   t.string     :event_key
+    #   t.bigint     :event_version
     #
     #   t.timestamps null: false
-    # end<% end %>
+    # end
+    # add_index :notifications, [:target_type, :target_id, :event_key], unique: true, name: 'index_notifications_on_target_and_event_key', length: { target_type: 191, event_key: 191 }<% end %>
 
     <% if @migration_tables.include?('subscriptions') %>create_table :subscriptions do |t|
       t.belongs_to :target,     polymorphic: true, index: true, null: false

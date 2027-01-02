@@ -424,6 +424,50 @@ notification:
 
 Then, you will see *"Kevin and 7 other users posted 10 comments to your article"*.
 
+### Idempotent notifications and progress updates
+
+Background jobs and external agents can retry, resume, or deliver the same event more than once. *activity_notification* provides event keys to generate only one notification for each target and event, and to update the notification of the event with progress.
+
+#### Idempotent notifications with event keys
+
+Pass **:event_key** option so that the same event does not create duplicate notifications for the same target:
+
+```ruby
+@agent_run.notify :users, key: 'agent_run.completed', event_key: "agent_run/#{@agent_run.id}/completed"
+```
+
+A notification is unique by its target and event key. When the target already has the notification with the same event key, *notify* returns the existing notification, and does not send email or publish to optional targets, including Action Cable channels, again. Notifications without event keys work as before.
+
+*Notification#event_result* of the returned notifications tells the result: *:created* for a new notification, *:duplicated* for an existing notification, *:updated* for an updated notification, *:stale* for an existing notification not updated with an older event, and nil for notifications without event keys.
+
+The event key is a String of 191 characters or less. Delivery to external channels is not exactly-once. A job that fails after creating the notification and before delivering to an optional target does not deliver again when it retries.
+
+#### Progress updates
+
+Pass **:update_existing** option with **:event_version** to update the notification of the same event in place:
+
+```ruby
+@agent_run.notify :users, key: 'agent_run.progress', event_key: "agent_run/#{@agent_run.id}/progress",
+  parameters: { progress: 60 }, event_version: @agent_run.progress_version, update_existing: true
+```
+
+The first call creates the notification as usual. Later calls replace the parameters of the notification and broadcast it to the Action Cable channels again, only when *:event_version* is greater than the stored event version. Older or duplicate events are ignored, so that a newer state is not overwritten by an older event. Use an increasing Integer as *:event_version*, such as a sequence number or a timestamp in milliseconds.
+
+Updates do not send email or publish to optional targets other than Action Cable channels, and do not change the opened state of the notification. The [default notifications index view](/app/views/activity_notification/notifications/default/index.html.erb) replaces the displayed notification with the updated one. If you use your own views with Action Cable, replace the element of the notification with the same *id* in the received message.
+
+#### Database setup for event keys
+
+The notifications table needs *event_key* and *event_version* columns and a unique index on the target and the event key. *activity_notification:migration* generator creates them for new applications. For applications created with earlier versions, generate the migration to add them:
+
+```console
+$ bin/rails generate activity_notification:add_event_key_to_notifications
+$ bin/rails db:migrate
+```
+
+*:event_key* option raises *ActivityNotification::ConfigError* until the columns exist. Other notifications work without the columns.
+
+With Mongoid ORM, create the unique index of the notifications with *bin/rails db:mongoid:create_indexes*. Without the index, concurrent requests can still create duplicate notifications. With Dynamoid ORM, the notification of an event is stored with the ID derived from the target and the event key, and DynamoDB writes it only when the ID does not exist, so no index is needed.
+
 ### Cascading notifications
 
 *activity_notification* provides cascading notifications that enable progressive notification escalation through multiple channels with time delays. This ensures important notifications are not missed while avoiding unnecessary interruptions when users have already engaged with earlier notification channels.

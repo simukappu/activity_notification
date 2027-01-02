@@ -52,6 +52,8 @@ $ bin/rails generate activity_notification:migration
 $ bin/rake db:migrate
 ```
 
+The migration creates all columns for the functions of *activity_notification*, such as the columns for [idempotent notifications with event keys](Functions.md#idempotent-notifications-and-progress-updates). If you upgrade from an earlier version, see the upgrade guides to add new columns, e.g. [Upgrade Guide: v2.7.x → v2.8.0](Upgrade-to-2.8.md).
+
 If you are using a different table name from *"notifications"*, change the settings in your *config/initializers/activity_notification.rb* file, e.g., if you're using the table name *"activity_notifications"* instead of the default *"notifications"*:
 
 ```ruby
@@ -102,6 +104,12 @@ config.orm = :mongoid
 ```
 
 You need to configure Mongoid in your Rails application for your MongoDB environment. Then, your notifications and subscriptions will be stored in your MongoDB.
+
+Create the indexes of *activity_notification* models, such as the unique index for [event keys](Functions.md#idempotent-notifications-and-progress-updates):
+
+```console
+$ bin/rails db:mongoid:create_indexes
+```
 
 #### Using Dynamoid ORM
 

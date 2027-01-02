@@ -35,6 +35,10 @@ module ActivityNotification
         field :parameters,     type: Hash,     default: {}
         field :opened_at,      type: DateTime
         field :group_owner_id, type: String
+        field :event_key,      type: String
+        field :event_version,  type: Integer
+        # Unique index for event_key, created by rake db:mongoid:create_indexes
+        index({ target_type: 1, target_id: 1, event_key: 1 }, { unique: true, name: 'index_notifications_on_target_and_event_key', partial_filter_expression: { event_key: { '$type' => 'string' } } })
 
         # Belongs to group owner notification instance of this notification.
         # Only group member instance has :group_owner value.
@@ -191,6 +195,52 @@ module ActivityNotification
         # @return [Boolean] If the notification is group owner
         def group_owner?
           super
+        end
+
+        # Returns if the notifications have the fields for event keys.
+        # @api private
+        # @return [Boolean] Always true, since the fields are defined in the model
+        def self.event_key_available?
+          true
+        end
+
+        # Finds the notification of the event for the target.
+        # @api private
+        # @param [Object] target Target of the notification
+        # @param [String] event_key Event key of the notification
+        # @return [Notification, nil] Notification of the event
+        def self.find_event_notification(target, event_key)
+          filtered_by_target(target).where(event_key: event_key).first
+        end
+
+        # Returns if the error is caused by the unique index of event keys.
+        # @api private
+        # @param [Exception] error Error raised when storing the notification
+        # @return [Boolean] If the error is caused by the unique index of event keys
+        def self.event_key_conflict?(error)
+          error.is_a?(::Mongo::Error::OperationFailure) && error.code == 11000
+        end
+
+        # Stores the notification of an event.
+        # @api private
+        # @return [Boolean] If the notification is stored
+        # @raise [Mongo::Error::OperationFailure] When the target already has the notification of the event with the unique index
+        def save_event_notification
+          save
+        end
+
+        # Updates the parameters of the notification of an event with a newer event version atomically.
+        # @api private
+        # @param [Hash] parameters New parameters of the notification
+        # @param [Integer] event_version Version of the event
+        # @return [Boolean] If the notification is updated
+        def update_event(parameters, event_version)
+          # Skip the update of an older event without writing, and check the stored version atomically with the update
+          return false unless newer_event_version?(event_version)
+          updated = self.class.where(_id: id).any_of({ event_version: nil }, { :event_version.lt => event_version })
+                              .find_one_and_update({ '$set' => { parameters: parameters, event_version: event_version, updated_at: Time.current } }, return_document: :after)
+          reload if updated
+          updated.present?
         end
 
         # Raise ActivityNotification::DeleteRestrictionError for notifications.

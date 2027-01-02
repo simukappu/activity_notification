@@ -26,6 +26,7 @@
 * Email notification
 * Email attachments (configurable at global, target, and notifiable levels)
 * Batch email notification (event driven or periodical email notification, daily or weekly etc)
+* Idempotent notifications and progress updates with event keys (for background jobs and AI agents that retry or report progress)
 * Cascading notifications (progressive notification escalation through multiple channels with time delays)
 * Push notification with [Action Cable](https://guides.rubyonrails.org/action_cable_overview.html)
 * Subscription management (subscribing and unsubscribing for each target and notification type)
@@ -108,6 +109,7 @@ You can see sample single page application using [Vue.js](https://vuejs.org) as 
     - [Batch email subject](/docs/Functions.md#batch-email-subject)
     - [i18n for batch email](/docs/Functions.md#i18n-for-batch-email)
   - [Grouping notifications](/docs/Functions.md#grouping-notifications)
+  - [Idempotent notifications and progress updates](/docs/Functions.md#idempotent-notifications-and-progress-updates)
   - [Cascading notifications](/docs/Functions.md#cascading-notifications)
   - [Subscription management](/docs/Functions.md#subscription-management)
     - [Configuring subscriptions](/docs/Functions.md#configuring-subscriptions)

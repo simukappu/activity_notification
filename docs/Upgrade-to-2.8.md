@@ -120,3 +120,16 @@ notification.cascade_notify([
 ```
 
 Cascades also stop when the notifiable no longer exists. Jobs enqueued by v2.7.x run with the same behavior as before. See [Stop conditions](Functions.md#stop-conditions).
+
+### Idempotent notifications and progress updates
+
+*notify* accepts *:event_key* option to generate only one notification for each target and event, and *:update_existing* option with *:event_version* to update the notification of the event with progress. Add the columns for event keys to your notifications table with ActiveRecord ORM:
+
+```console
+$ bin/rails generate activity_notification:add_event_key_to_notifications
+$ bin/rails db:migrate
+```
+
+With Mongoid ORM, create the unique index with *bin/rails db:mongoid:create_indexes*. With Dynamoid ORM, no migration is needed. Notifications without *:event_key* option work without the columns. See [Idempotent notifications and progress updates](Functions.md#idempotent-notifications-and-progress-updates).
+
+The default notifications index view replaces the displayed notification when it receives the same notification from Action Cable channels, instead of displaying it twice. If you generated the views with *activity_notification:views* generator and use progress updates, update the *received* function of your *index.html.erb* in the same way.

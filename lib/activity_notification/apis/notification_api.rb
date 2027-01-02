@@ -6,9 +6,19 @@ module ActivityNotification
     extend ActiveSupport::Concern
     include CascadingNotificationApi
 
+    # Maximum length of event keys, which the unique index of event keys covers
+    MAX_EVENT_KEY_LENGTH = 191
+
     included do
       # Defines store_notification as private clas method
       private_class_method :store_notification
+
+      # Result of storing the notification with :event_key option.
+      # :created for a new notification, :duplicated for an existing notification of the same event,
+      # :updated for an existing notification updated with a newer event version, and :stale for an existing notification not updated with an older event version.
+      # nil for notifications without :event_key option.
+      # @return [Symbol, nil] Result of storing the notification of the event
+      attr_accessor :event_result
 
       # Defines mailer class to send notification
       set_notification_mailer
@@ -277,6 +287,9 @@ module ActivityNotification
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Boolean]                 :pass_full_options        (false)                               Whether it passes full options to notifiable.notification_targets, not a key only
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Array<Notification>] Array of generated notifications
       def notify(target_type, notifiable, options = {})
         if options[:notify_later]
@@ -319,6 +332,9 @@ module ActivityNotification
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Boolean]                 :pass_full_options        (false)                               Whether it passes full options to notifiable.notification_targets, not a key only
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Array<Notification>] Array of generated notifications
       def notify_later(target_type, notifiable, options = {})
         target_type = target_type.to_s if target_type.is_a? Symbol
@@ -352,6 +368,9 @@ module ActivityNotification
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Integer]                 :batch_size               (1000)                                Batch size for ActiveRecord find_each (optional)
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Array<Notification>] Array of generated notifications
       def notify_all(targets, notifiable, options = {})
         if options[:notify_later]
@@ -387,6 +406,9 @@ module ActivityNotification
       # @option options [Boolean]                 :send_later               (true)                                Whether it sends notification email asynchronously
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Array<Notification>] Array of generated notifications
       def notify_all_later(targets, notifiable, options = {})
         options.delete(:notify_later)
@@ -395,8 +417,17 @@ module ActivityNotification
 
       # Generates notifications to one target.
       #
+      # With :event_key option, it generates only one notification for each target and event.
+      # When the target already has the notification of the event, it returns the existing notification without sending email or publishing to optional targets.
+      # With :update_existing option, it updates the parameters of the existing notification and broadcasts it to Action Cable channels again,
+      # only when :event_version is greater than the stored version. {#event_result} of the returned notification tells the result.
+      #
       # @example Notify to one user
       #   ActivityNotification::Notification.notify_to @comment.author, @comment
+      #
+      # @example Notify progress of an agent run, and update the notification with newer progress
+      #   ActivityNotification::Notification.notify_to @agent_run.user, @agent_run, key: 'agent_run.progress',
+      #     event_key: "agent_run/#{@agent_run.id}/progress", parameters: { progress: 60 }, event_version: 3, update_existing: true
       #
       # @param [Object] target Target to send notifications
       # @param [Object] notifiable Notifiable instance
@@ -411,6 +442,9 @@ module ActivityNotification
       # @option options [Boolean]                 :send_later               (true)                                Whether it sends notification email asynchronously
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Notification] Generated notification instance
       def notify_to(target, notifiable, options = {})
         if options[:notify_later]
@@ -421,15 +455,23 @@ module ActivityNotification
           publish_optional_targets = options.has_key?(:publish_optional_targets) ? options[:publish_optional_targets] : true
           # Generate notification
           notification = generate_notification(target, notifiable, options)
-          # Send notification email
-          if notification.present? && send_email
-            notification.send_notification_email({ send_later: send_later })
+          case notification&.event_result
+          when nil, :created
+            # Send notification email
+            if notification.present? && send_email
+              notification.send_notification_email({ send_later: send_later })
+            end
+            # Publish to optional targets
+            if notification.present? && publish_optional_targets
+              notification.publish_to_optional_targets(options[:optional_targets] || {})
+            end
+          when :updated
+            # Broadcast the updated notification to Action Cable channels only
+            if publish_optional_targets
+              notification.publish_to_optional_targets(options[:optional_targets] || {}, only: action_cable_optional_target_classes)
+            end
           end
-          # Publish to optional targets
-          if notification.present? && publish_optional_targets
-            notification.publish_to_optional_targets(options[:optional_targets] || {})
-          end
-          # Return generated notification
+          # Return generated, existing or updated notification
           notification
         end
       end
@@ -452,6 +494,9 @@ module ActivityNotification
       # @option options [Boolean]                 :send_later               (true)                                Whether it sends notification email asynchronously
       # @option options [Boolean]                 :publish_optional_targets (true)                                Whether it publishes notification to optional targets
       # @option options [Hash<String, Hash>]      :optional_targets         ({})                                  Options for optional targets, keys are optional target name (:amazon_sns or :slack etc.) and values are options
+      # @option options [String]                  :event_key                (nil)                                 Key of the event to generate only one notification for each target and event. See {ActivityNotification::NotificationApi::ClassMethods#notify_to}
+      # @option options [Integer]                 :event_version            (nil)                                 Version of the event to update the notification only with a newer event
+      # @option options [Boolean]                 :update_existing          (false)                               Whether it updates the parameters of the existing notification of the event with a newer :event_version
       # @return [Notification] Generated notification instance
       def notify_later_to(target, notifiable, options = {})
         options.delete(:notify_later)
@@ -584,8 +629,18 @@ module ActivityNotification
       # Returns available options for kinds of notify methods.
       #
       # @return [Array<Notification>] Available options for kinds of notify methods
+      # Returns optional target classes to broadcast updated notifications of events.
+      # @api private
+      # @return [Array<Class>] Optional target classes of Action Cable channels
+      def action_cable_optional_target_classes
+        # acts_as_notifiable loads only the optional targets that the notifiable models use
+        require 'activity_notification/optional_targets/action_cable_channel'
+        require 'activity_notification/optional_targets/action_cable_api_channel'
+        [ActivityNotification::OptionalTarget::ActionCableChannel, ActivityNotification::OptionalTarget::ActionCableApiChannel]
+      end
+
       def available_options
-        [:key, :group, :group_expiry_delay, :notifier, :parameters, :send_email, :send_later, :pass_full_options].freeze
+        [:key, :group, :group_expiry_delay, :notifier, :parameters, :send_email, :send_later, :pass_full_options, :event_key, :event_version, :update_existing].freeze
       end
 
       # Defines mailer class to send notification
@@ -616,18 +671,63 @@ module ActivityNotification
       # @api private
       def store_notification(target, notifiable, key, options = {})
         target_type        = target.to_class_name
-        group              = options[:group]              || notifiable.notification_group(target_type, key)
-        group_expiry_delay = options[:group_expiry_delay] || notifiable.notification_group_expiry_delay(target_type, key)
-        notifier           = options[:notifier]           || notifiable.notifier(target_type, key)
+        event_key          = validate_event_options(options)
         parameters         = options[:parameters]         || {}
         parameters.merge!(options.except(*available_options))
         parameters.merge!(notifiable.notification_parameters(target_type, key))
+        if event_key.present? && (existing_notification = find_event_notification(target, event_key))
+          return existing_notification.store_event(parameters, options)
+        end
+        group              = options[:group]              || notifiable.notification_group(target_type, key)
+        group_expiry_delay = options[:group_expiry_delay] || notifiable.notification_group_expiry_delay(target_type, key)
+        notifier           = options[:notifier]           || notifiable.notifier(target_type, key)
         group_owner = valid_group_owner(target, notifiable, key, group, group_expiry_delay)
 
         notification = new({ target: target, notifiable: notifiable, key: key, group: group, parameters: parameters, notifier: notifier, group_owner: group_owner })
-        notification.prepare_to_store.save
+        if event_key.present?
+          notification.event_key     = event_key
+          notification.event_version = options[:event_version]
+          begin
+            notification.prepare_to_store.save_event_notification
+          rescue => e
+            raise unless event_key_conflict?(e)
+            # Another process has stored the notification of the same event
+            existing_notification = find_event_notification(target, event_key)
+            raise if existing_notification.nil?
+            return existing_notification.store_event(parameters, options)
+          end
+          notification.event_result = :created
+        else
+          notification.prepare_to_store.save
+        end
         notification.after_store
         notification
+      end
+
+      # Validates the options for event keys.
+      # @api private
+      # @param [Hash] options Options for notifications
+      # @return [String, nil] Event key, or nil when :event_key option is not given
+      # @raise [ActivityNotification::ConfigError] When the columns for event keys do not exist
+      # @raise [ArgumentError] When the options for event keys are invalid
+      def validate_event_options(options)
+        event_key = options[:event_key]
+        if event_key.nil?
+          raise ArgumentError, ":event_version and :update_existing options need :event_key option" if options[:update_existing] || !options[:event_version].nil?
+          return nil
+        end
+        unless event_key_available?
+          raise ActivityNotification::ConfigError,
+            ":event_key option needs event_key and event_version columns in the notifications table. Run rails generate activity_notification:add_event_key_to_notifications and migrate the database."
+        end
+        raise ArgumentError, ":event_key option must be a String" unless event_key.is_a?(String)
+        raise ArgumentError, ":event_key option must not be blank" if event_key.blank?
+        raise ArgumentError, ":event_key option must be #{MAX_EVENT_KEY_LENGTH} characters or less" if event_key.length > MAX_EVENT_KEY_LENGTH
+        unless options[:event_version].nil? || options[:event_version].is_a?(Integer)
+          raise ArgumentError, ":event_version option must be an Integer"
+        end
+        raise ArgumentError, ":update_existing option needs :event_version option" if options[:update_existing] && options[:event_version].nil?
+        event_key
       end
 
       # Checks if targets collection is empty without loading all records
@@ -725,12 +825,38 @@ module ActivityNotification
       end
     end
 
+    # Handles the notification stored for the same event again.
+    # @api private
+    # @param [Hash] parameters Parameters of the new event
+    # @param [Hash] options Options for notifications
+    # @return [Notification] This notification with {#event_result}
+    def store_event(parameters, options = {})
+      self.event_result = if options[:update_existing]
+        update_event(parameters, options[:event_version]) ? :updated : :stale
+      else
+        :duplicated
+      end
+      self
+    end
+
+    # Returns if the event version is newer than the stored event version.
+    # @api private
+    # @param [Integer] event_version Event version to compare
+    # @param [Integer, nil] stored_event_version Stored event version
+    # @return [Boolean] If the event version is newer
+    def newer_event_version?(event_version, stored_event_version = self.event_version)
+      stored_event_version.nil? || event_version > stored_event_version
+    end
+
     # Publishes notification to the optional targets.
     #
     # @param [Hash] options Options for optional targets
+    # @param [Array<Class>] only (nil) Optional target classes to publish to, or nil for all optional targets
     # @return [Hash] Result of publishing to optional target
-    def publish_to_optional_targets(options = {})
-      notifiable.optional_targets(target.to_resources_name, key).map { |optional_target|
+    def publish_to_optional_targets(options = {}, only: nil)
+      optional_targets = notifiable.optional_targets(target.to_resources_name, key)
+      optional_targets = optional_targets.select { |optional_target| only.any? { |optional_target_class| optional_target.is_a?(optional_target_class) } } unless only.nil?
+      optional_targets.map { |optional_target|
         optional_target_name = optional_target.to_optional_target_name
         if optional_target_subscribed?(optional_target_name)
           begin

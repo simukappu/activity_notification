@@ -11,9 +11,12 @@ class CreateActivityNotificationTables < ActiveRecord::Migration[5.2]
       t.belongs_to :notifier,   polymorphic: true, index: true
       t.text       :parameters
       t.datetime   :opened_at
+      t.string     :event_key
+      t.bigint     :event_version
 
       t.timestamps null: false
     end
+    add_index :notifications, [:target_type, :target_id, :event_key], unique: true, name: 'index_notifications_on_target_and_event_key', length: { target_type: 191, event_key: 191 }
 
     create_table :subscriptions do |t|
       t.belongs_to :target,     polymorphic: true, index: true, null: false
