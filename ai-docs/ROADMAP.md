@@ -35,6 +35,11 @@ See [Upcoming Changes in v2.8.0](/docs/Upgrade-to-2.8.md).
 - `config.action_cable_reauthentication_interval` gets a default value
 - `config.enabled = false` and unsafe `config.composite_key_delimiter` with Dynamoid raise `ActivityNotification::ConfigError`
 
+#### Authentication with Devise integration
+
+- The Action Cable channels with Devise integration authenticate subscribers with Warden of the connection instead of decoding the session cookie. They work with any session store, and run the callbacks of Warden, Devise and its extensions, such as two-factor authentication and session limits
+- The channels reject subscriptions when Warden is not available, such as on a standalone Action Cable server
+
 #### Fewer runtime dependencies
 
 After v2.8.0, `railties` is the only runtime dependency.
@@ -44,6 +49,12 @@ After v2.8.0, `railties` is the only runtime dependency.
 - Remove `i18n`, which `activesupport` already requires
 
 ### New features (opt-in)
+
+#### Authentication without Devise
+
+- Devise and Devise Token Auth integration stays. Other authentication, such as the authentication generator of Rails 8, works with `config.authorize_target_request` and `config.authorize_target_subscription`
+- Document the authentication generator of Rails 8, and the identifiers of the Action Cable connection as the recommended way to authorize subscriptions
+- Add `config.current_target_for_request`, `config.current_target_for_subscription` and the `default_routes` routing option, so that the controllers and channels without Devise integration can use the signed-in target as the default target
 
 #### Stop conditions of cascading notifications
 
